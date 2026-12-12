@@ -10,7 +10,17 @@
 4. ตั้ง Webhook callback URL = `https://<โดเมน>/webhook`, Verify token = ค่า `VERIFY_TOKEN`, subscribe `messages` และ `messaging_postbacks`
 5. (ไม่บังคับ) ใส่ `ADMIN_PSID` เพื่อให้แอดมินได้รับแจ้งเตือนออเดอร์ใหม่ทางแชท
 
-## ขึ้นเซิร์ฟเวอร์ (DigitalOcean / Ubuntu)
+## ขึ้นเซิร์ฟเวอร์คู่กับระบบสั่งอาหาร (food-order-app-2)
+เครื่องนี้มี Caddy ของระบบสั่งอาหารคุมพอร์ต 80/443 อยู่แล้ว (และมี HydroPulse) **ห้ามใช้ `deploy/setup.sh` บนเครื่องนี้** ให้ใช้สคริปต์นี้แทน (รันด้วย root ใน Web Console):
+```bash
+curl -fsSL https://raw.githubusercontent.com/nutvicecity/FB-Chat-bot/claude/deploy-ready/deploy/install-on-food-server.sh -o fb-install.sh
+bash fb-install.sh check     # ตรวจเครื่อง ไม่แก้อะไร
+bash fb-install.sh install   # ติดตั้ง แล้วตรวจว่าระบบสั่งอาหารและ HydroPulse ยังปกติ
+```
+บอตรันที่ `127.0.0.1:8790` ผ่าน systemd และได้ชื่อเว็บ `fb.<ชื่อเว็บสั่งอาหาร>` (เช่น `fb.146-190-97-206.sslip.io`) โดยเพิ่มบล็อกต่อท้าย Caddyfile ของระบบสั่งอาหารแล้ว reload แบบไม่ตัดการเชื่อมต่อ ถ้า Caddy ไม่รับ จะคืนไฟล์เดิมให้
+อัปเดตภายหลัง: `bash /opt/fb-chat-bot/deploy/install-on-food-server.sh update`
+
+## ขึ้นเซิร์ฟเวอร์ใหม่ที่ว่างเปล่า (DigitalOcean / Ubuntu)
 ```bash
 git clone -b claude/deploy-ready https://github.com/nutvicecity/FB-Chat-bot.git /opt/fb-chat-bot
 bash /opt/fb-chat-bot/deploy/setup.sh

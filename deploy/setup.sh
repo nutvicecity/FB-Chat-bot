@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# ติดตั้งบอตบน Ubuntu droplet ใหม่ (รันด้วย root):  bash deploy/setup.sh
+# ติดตั้งบอตบน Ubuntu droplet ใหม่ที่ว่างเปล่า (รันด้วย root):  bash deploy/setup.sh
+# ห้ามใช้บนเครื่องที่มีเว็บอื่นใช้พอร์ต 80/443 อยู่ (เช่น food-order-app-2) — ใช้ deploy/install-on-food-server.sh แทน
 # ใช้ซ้ำได้ (idempotent) — รันอีกครั้งเพื่ออัปเดตโค้ด
 set -euo pipefail
+if ss -ltn '( sport = :443 )' 2>/dev/null | grep -q LISTEN && ! systemctl is-active -q caddy 2>/dev/null; then
+  echo "หยุด: มีโปรแกรมอื่นใช้พอร์ต 443 อยู่ — ใช้ deploy/install-on-food-server.sh แทน"; exit 1
+fi
 REPO=${REPO:-https://github.com/nutvicecity/FB-Chat-bot.git}
 BRANCH=${BRANCH:-claude/deploy-ready}
 APP=/opt/fb-chat-bot

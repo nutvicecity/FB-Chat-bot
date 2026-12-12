@@ -127,6 +127,6 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (require.main === module) {
-  server.listen(config.port, () => console.log(`FB order bot listening on :${config.port}`));
+  server.listen(config.port, config.host, () => console.log(`FB order bot listening on ${config.host || ''}:${config.port}`));
 }
 module.exports = { server, processEvent, loadProducts, isAdmin, enqueue };

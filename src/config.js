@@ -14,6 +14,7 @@ if (fs.existsSync(envFile)) {
 
 module.exports = {
   port: Number(process.env.PORT || 3000),
+  host: process.env.HOST || undefined,
   pageToken: process.env.PAGE_ACCESS_TOKEN || '',
   appSecret: process.env.APP_SECRET || '',
   verifyToken: process.env.VERIFY_TOKEN || '',

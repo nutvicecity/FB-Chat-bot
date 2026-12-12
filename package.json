@@ -1,0 +1,13 @@
+{
+  "name": "fb-chat-bot",
+  "version": "1.0.0",
+  "description": "ระบบรับออเดอร์ลูกค้าอัตโนมัติผ่าน Facebook Messenger",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}

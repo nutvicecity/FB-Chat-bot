@@ -1,0 +1,15 @@
+{
+  "name": "order-hub",
+  "version": "0.1.0",
+  "description": "กล่องออเดอร์สำหรับแม่ค้าออนไลน์ที่มีลูกทีมหลายคน รับออเดอร์จาก LINE เว็บ และข้อความที่วางเอง ให้ AI อ่าน และกันออเดอร์ตกหล่น",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "demo": "node scripts/build-demo.js"
+  },
+  "optionalDependencies": { "@anthropic-ai/sdk": "^1.20.0" },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}

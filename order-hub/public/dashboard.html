@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>กล่องออเดอร์</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1f2328;--muted:#6b6f76;--line:#e4e2dc;--accent:#0f766e;--accent-2:#e6f3f1;--red:#c2410c;--red-bg:#fdeee6;--amber:#a16207;--amber-bg:#fdf6e3;--green:#15803d;--green-bg:#e9f7ee;--blue:#1d4ed8;--blue-bg:#eaf0fd;--r:12px}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans Thai","Sarabun","Leelawadee UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;font-weight:600}
+header .shop{color:var(--muted);font-size:13px}
+.spacer{flex:1}
+nav{display:flex;gap:4px;overflow-x:auto;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:49px;z-index:4}
+nav button{border:0;background:none;padding:8px 12px;border-radius:999px;font:inherit;color:var(--muted);white-space:nowrap;cursor:pointer}
+nav button.on{background:var(--accent-2);color:var(--accent);font-weight:600}
+.badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--red);color:#fff;font-size:12px;text-align:center;margin-left:4px}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.banner{background:var(--amber-bg);color:var(--amber);border-radius:var(--r);padding:10px 14px;margin-bottom:14px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.stat .n{font-size:26px;font-weight:700}
+.stat .l{color:var(--muted);font-size:13px}
+.stat.warn .n{color:var(--red)}
+section.box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-top:14px}
+section.box h2{font-size:15px;margin:0 0 10px;font-weight:600}
+.muted{color:var(--muted)} .small{font-size:13px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.list{display:flex;flex-direction:column;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;cursor:pointer}
+.card:hover{border-color:var(--accent)}
+.card.late{border-left:4px solid var(--red)}
+.card .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.card .id{font-weight:700}
+.pill{font-size:12px;padding:2px 8px;border-radius:999px;background:#eee;white-space:nowrap}
+.s-incomplete{background:var(--red-bg);color:var(--red)} .s-awaiting_payment{background:var(--amber-bg);color:var(--amber)}
+.s-paid{background:var(--blue-bg);color:var(--blue)} .s-packed{background:#f1e9fb;color:#6d28d9}
+.s-shipped,.s-done{background:var(--green-bg);color:var(--green)} .s-cancelled,.s-returned{background:#eee;color:#555}
+.flag{font-size:12px;color:var(--red)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chips button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer}
+.chips button.on{border-color:var(--accent);background:var(--accent-2);color:var(--accent)}
+input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;color:var(--ink);width:100%}
+textarea{min-height:120px;resize:vertical}
+label{display:block;font-size:13px;color:var(--muted);margin:8px 0 4px}
+button.btn{font:inherit;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;cursor:pointer}
+button.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.btn.danger{color:var(--red);border-color:#f2c4b0}
+button.btn:disabled{opacity:.5;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500;font-size:13px}
+.right{text-align:right}
+.orig{white-space:pre-wrap;background:#faf9f6;border:1px dashed var(--line);border-radius:8px;padding:10px;font-size:14px}
+.slipchip{display:inline-block;background:var(--blue-bg);color:var(--blue);border-radius:6px;padding:2px 8px;font-size:13px;margin-top:6px}
+.modal{position:fixed;inset:0;background:rgba(20,20,20,.4);display:none;align-items:flex-start;justify-content:center;z-index:20;overflow:auto;padding:20px 10px}
+.modal.on{display:flex}
+.sheet{background:var(--card);border-radius:16px;max-width:860px;width:100%;padding:18px;position:relative}
+.sheet h3{margin:0 0 6px;font-size:18px}
+.close{position:absolute;right:12px;top:10px;border:0;background:none;font-size:22px;cursor:pointer;color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:720px){.two{grid-template-columns:1fr}}
+.items .itrow{display:grid;grid-template-columns:1fr 70px 32px;gap:6px;margin-bottom:6px}
+.hist{font-size:13px;color:var(--muted);margin:0;padding-left:18px}
+.missing{background:var(--red-bg);color:var(--red);border-radius:8px;padding:8px 10px;font-size:14px;margin:8px 0}
+.ok{background:var(--green-bg);color:var(--green);border-radius:8px;padding:8px 10px;font-size:14px;margin:8px 0}
+.reply{background:var(--accent-2);border-radius:8px;padding:10px;white-space:pre-wrap;font-size:14px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;display:none;z-index:30;max-width:90vw}
+.bar{height:8px;background:#eee;border-radius:99px;overflow:hidden}.bar>span{display:block;height:100%;background:var(--accent)}
+@media print{header,nav,.banner,.noprint{display:none!important}.modal{position:static;background:none}.sheet{box-shadow:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>กล่องออเดอร์</h1><span class="shop" id="shopName"></span>
+  <span class="spacer"></span>
+  <span class="small muted" id="clock"></span>
+</header>
+<nav id="tabs">
+  <button data-tab="home" class="on">ภาพรวม</button>
+  <button data-tab="orders">ออเดอร์</button>
+  <button data-tab="review">ต้องตรวจ<span class="badge" id="reviewBadge" hidden></span></button>
+  <button data-tab="send">ลองส่งออเดอร์</button>
+  <button data-tab="members">ลูกทีม</button>
+  <button data-tab="products">สินค้า</button>
+</nav>
+<main id="main"></main>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="/core.js"></script>
+<script>
+(function(){
+'use strict';
+const OH = window.OrderHub;
+const S = OH.STATUS;
+const DEMO = !!window.__DEMO_SEED__;
+const KEY = 'orderhub-demo-v1';
+let state = null, hub = null, tab = 'home', filter = 'open', query = '';
+
+// ---------- ชั้นเชื่อมต่อ: เดโมทำงานในเครื่อง หรือเรียกเซิร์ฟเวอร์ ----------
+const store = (() => { try { const k = '__t'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return localStorage; } catch (e) { return null; } })();
+function demoSave(){ if (store) try { store.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+function demoLoad(reset){
+  let s = null;
+  if (!reset && store) try { s = JSON.parse(store.getItem(KEY) || 'null'); } catch (e) {}
+  state = s || OH.fromSeed(window.__DEMO_SEED__);
+  hub = new OH.Hub(state); demoSave();
+}
+async function call(method, ...args){
+  if (DEMO) {
+    let result;
+    if (method === 'ingest') result = hub.ingest(args[0]);
+    else if (method === 'setStatus') result = hub.setStatus(args[0], args[1], 'แม่ค้า');
+    else if (method === 'updateOrder') result = hub.updateOrder(args[0], args[1], 'แม่ค้า');
+    else if (method === 'resolveMessage') result = hub.resolveMessage(args[0], args[1], 'แม่ค้า');
+    else if (method === 'linkSlip') result = hub.linkSlip(args[0], args[1], 'แม่ค้า');
+    else if (method === 'addMember') result = hub.addMember(args[0]);
+    demoSave(); return result;
+  }
+  const r = await fetch('/api/call', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({method, args})});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'เกิดข้อผิดพลาด');
+  state = j.state; hub = new OH.Hub(state); window.__AI__ = j.ai;
+  return j.result;
+}
+async function act(fn, okText, keepView){
+  try { await fn(); if (okText) toast(okText); if (!keepView) render(); }
+  catch (e) { toast(e.message); }
+}
+
+// ---------- ตัวช่วย ----------
+const $ = (s, el=document) => el.querySelector(s);
+const h = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = (n) => OH.fmt(n) + ' ฿';
+const memberName = (id) => { const m = state.members.find(x => x.id === id); return m ? m.code + ' ' + m.name : 'ไม่ทราบลูกทีม'; };
+const ageText = (ts) => OH.ago((Date.now() - ts) / 60000);
+const timeText = (ts) => new Date(ts).toLocaleString('th-TH', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+const pill = (st) => `<span class="pill s-${st}">${h(S[st])}</span>`;
+function toast(t){ const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 2600); }
+const lateIds = () => new Set(hub.overdue().filter(x => x.type === 'order').map(x => x.id));
+const chName = {line:'LINE', facebook:'Facebook', web:'เว็บลูกทีม', manual:'แม่ค้าวางเอง'};
+
+// ---------- หน้า ----------
+function render(){
+  $('#shopName').textContent = state.settings.shopName || '';
+  const q = hub.reviewQueue(); const nReview = q.orders.length + q.messages.length;
+  const b = $('#reviewBadge'); b.hidden = !nReview; b.textContent = nReview;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === tab));
+  const banner = DEMO ? `<div class="banner"><span>โหมดเดโม ข้อมูลทั้งหมดเป็นข้อมูลสมมติ และเก็บอยู่ในเครื่องนี้เท่านั้น ลองกดเปลี่ยนสถานะ แก้ออเดอร์ หรือส่งข้อความทดสอบได้เลย</span><span class="spacer"></span><button class="btn" id="resetDemo">เริ่มข้อมูลตัวอย่างใหม่</button></div>` : '';
+  const view = {home, orders, review, send, members, products}[tab]();
+  $('#main').innerHTML = banner + view;
+  if (DEMO) $('#resetDemo').onclick = () => { demoLoad(true); render(); toast('เริ่มข้อมูลตัวอย่างใหม่แล้ว'); };
+  bind();
+}
+
+function home(){
+  const sm = hub.summary();
+  const od = hub.overdue();
+  const rc = sm.reconcile;
+  const maxSales = Math.max(1, ...sm.byMember.map(m => m.sales));
+  return `
+  <div class="grid">
+    <div class="stat"><div class="n">${sm.orders}</div><div class="l">ออเดอร์วันนี้</div></div>
+    <div class="stat"><div class="n">${money(sm.sales)}</div><div class="l">ยอดขายวันนี้ รวมค่าส่ง</div></div>
+    <div class="stat ${sm.review ? 'warn' : ''}"><div class="n">${sm.review}</div><div class="l">รายการที่ต้องตรวจ</div></div>
+    <div class="stat ${od.length ? 'warn' : ''}"><div class="n">${od.length}</div><div class="l">ค้างเกินเวลา</div></div>
+  </div>
+  <section class="box"><h2>ข้อความวันนี้ไปจบที่ไหน</h2>
+    <div>ได้รับ ${rc.total} ข้อความ เป็นออเดอร์ ${rc.withOrders} เป็นสลิป ${rc.slips} ดูแล้วไม่ใช่ออเดอร์ ${rc.resolved}
+    ${rc.allAccounted ? '<div class="ok">ครบทุกข้อความ ไม่มีอะไรตกหล่น</div>' : `<div class="missing">ยังไม่มีใครดู ${rc.open.length} ข้อความ: ${rc.open.map(id => `<a href="#" data-msg="${id}">${id}</a>`).join(', ')}</div>`}</div>
+  </section>
+  <section class="box"><h2>ค้างเกินเวลา</h2>
+    ${od.length ? `<div class="list">${od.map(x => `<div class="card late" ${x.type === 'order' ? `data-order="${x.id}"` : `data-msg="${x.id}"`}>${h(x.text)}</div>`).join('')}</div>` : '<div class="muted">ไม่มี</div>'}
+    <div class="small muted" style="margin-top:8px">เกณฑ์: ข้อมูลไม่ครบเกิน 30 นาที, จ่ายแล้วยังไม่แพ็กเกิน 2 ชม., รอโอนหรือแพ็กแล้วยังไม่ส่งเกิน 24 ชม. ของจริงจะเตือนเข้า LINE แม่ค้า</div>
+  </section>
+  <section class="box"><h2>สถานะออเดอร์ทั้งหมด</h2>
+    <div class="row">${OH.STATUS_ORDER.map(k => `<span class="pill s-${k}">${h(S[k])} ${sm.byStatus[k]}</span>`).join(' ')}</div>
+  </section>
+  <section class="box"><h2>ลูกทีมวันนี้</h2>
+    <table><tr><th>ลูกทีม</th><th class="right">ออเดอร์</th><th class="right">ยอดสินค้า</th><th class="right">ค่าคอม</th></tr>
+    ${sm.byMember.map(m => `<tr><td>${h(m.code + ' ' + m.name)}<div class="bar"><span style="width:${Math.round(m.sales / maxSales * 100)}%"></span></div></td><td class="right">${m.orders}</td><td class="right">${money(m.sales)}</td><td class="right">${money(m.commission)}</td></tr>`).join('')}
+    </table>
+  </section>
+  <section class="box"><h2>สินค้าขายวันนี้</h2>
+    <table><tr><th>สินค้า</th><th class="right">จำนวน</th><th class="right">ยอด</th></tr>
+    ${sm.byProduct.map(p => `<tr><td>${h(p.name)}</td><td class="right">${p.qty}</td><td class="right">${money(p.sales)}</td></tr>`).join('') || '<tr><td class="muted">ยังไม่มี</td></tr>'}
+    </table>
+  </section>`;
+}
+
+function orders(){
+  const late = lateIds();
+  const counts = {}; OH.STATUS_ORDER.forEach(k => counts[k] = state.orders.filter(o => o.status === k).length);
+  const open = state.orders.filter(o => OH.OPEN_STATUSES.includes(o.status)).length;
+  let list = state.orders.slice();
+  if (filter === 'open') list = list.filter(o => OH.OPEN_STATUSES.includes(o.status));
+  else if (filter === 'late') list = list.filter(o => late.has(o.id));
+  else if (filter !== 'all') list = list.filter(o => o.status === filter);
+  if (query) { const qq = query.toLowerCase(); list = list.filter(o => [o.id, o.customerName, o.phone, o.address, memberName(o.memberId), o.trackingNo].join(' ').toLowerCase().includes(qq)); }
+  list.sort((a, b) => (late.has(b.id) - late.has(a.id)) || (a.statusAt - b.statusAt));
+  const chip = (k, label, n) => `<button data-filter="${k}" class="${filter === k ? 'on' : ''}">${h(label)} ${n}</button>`;
+  return `
+  <div class="row" style="margin-bottom:10px"><input id="q" placeholder="ค้นหาชื่อ เบอร์ เลขออเดอร์ ลูกทีม" value="${h(query)}" style="flex:1;min-width:200px"><button class="btn" id="packBtn">ใบแพ็กของ</button></div>
+  <div class="chips">${chip('open', 'ยังไม่จบ', open)}${chip('late', 'เกินเวลา', late.size)}${OH.STATUS_ORDER.map(k => chip(k, S[k], counts[k])).join('')}${chip('all', 'ทั้งหมด', state.orders.length)}</div>
+  <div class="list">${list.map(o => orderCard(o, late.has(o.id))).join('') || '<div class="muted">ไม่มีออเดอร์ในกลุ่มนี้</div>'}</div>`;
+}
+function orderCard(o, late){
+  return `<div class="card ${late ? 'late' : ''}" data-order="${o.id}">
+    <div class="top"><span class="id">${o.id}</span>${pill(o.status)}<span>${h(o.customerName || 'ไม่มีชื่อ')}</span><span class="spacer"></span><b>${money(o.total)}</b></div>
+    <div class="small muted">${h(o.items.map(i => i.name + ' x' + i.qty).join(', ') || 'ยังไม่มีสินค้า')}</div>
+    <div class="small muted">${h(memberName(o.memberId))} · ${h(chName[o.channel] || o.channel)} · ${h(S[o.status])}มา ${ageText(o.statusAt)}${o.payment.method === 'cod' ? ' · เก็บปลายทาง' : ''}${o.payment.slipMessageId ? ' · มีสลิป' : ''}</div>
+    ${o.missing.length ? `<div class="flag">ขาด: ${h(o.missing.join(', '))}</div>` : ''}
+    ${o.flags.filter(f => !f.startsWith('อาจซ้ำ') || !o.missing.length).map(f => `<div class="flag">${h(f)}</div>`).join('')}
+  </div>`;
+}
+
+function review(){
+  const q = hub.reviewQueue();
+  const slips = q.messages.filter(m => m.kind === 'slip');
+  const others = q.messages.filter(m => m.kind !== 'slip');
+  const waiting = state.orders.filter(o => ['awaiting_payment', 'incomplete'].includes(o.status) && !o.payment.slipMessageId && o.payment.method !== 'cod');
+  return `
+  <section class="box"><h2>ออเดอร์ที่ต้องดู (${q.orders.length})</h2>
+    <div class="small muted" style="margin-bottom:8px">ข้อมูลไม่ครบ อาจซ้ำ หรือยอดสลิปไม่ตรง กดเพื่อดูข้อความต้นฉบับคู่กับช่องที่ระบบอ่านได้</div>
+    <div class="list">${q.orders.map(o => orderCard(o, false)).join('') || '<div class="muted">ไม่มี</div>'}</div>
+  </section>
+  <section class="box"><h2>สลิปที่ยังไม่รู้ว่าเป็นของออเดอร์ไหน (${slips.length})</h2>
+    <div class="list">${slips.map(m => `<div class="card" style="cursor:default">
+      <div class="top"><b>${m.id}</b><span class="muted small">${h(memberName(m.memberId))} · ${timeText(m.receivedAt)}</span></div>
+      ${m.text ? `<div class="orig">${h(m.text)}</div>` : ''}${slipChip(m)}
+      <div class="row" style="margin-top:8px"><select data-slipsel="${m.id}" style="flex:1"><option value="">เลือกออเดอร์ที่จะจับคู่</option>${waiting.map(o => `<option value="${o.id}">${o.id} ${h(o.customerName)} ${money(o.total)}</option>`).join('')}</select><button class="btn primary" data-linkslip="${m.id}">จับคู่</button><button class="btn" data-resolve="${m.id}">ไม่ใช่สลิปออเดอร์</button></div>
+    </div>`).join('') || '<div class="muted">ไม่มี</div>'}</div>
+  </section>
+  <section class="box"><h2>ข้อความที่ยังไม่เป็นออเดอร์ (${others.length})</h2>
+    <div class="small muted" style="margin-bottom:8px">ระบบไม่ทิ้งข้อความไหนเลย ข้อความที่อ่านไม่ออกจะรออยู่ตรงนี้จนกว่าจะมีคนกดว่าดูแล้ว</div>
+    <div class="list">${others.map(m => `<div class="card" style="cursor:default">
+      <div class="top"><b>${m.id}</b><span class="muted small">${h(memberName(m.memberId))} · ${h(chName[m.channel] || m.channel)} · ${timeText(m.receivedAt)}</span></div>
+      <div class="orig">${h(m.text || '(ไม่มีข้อความ)')}</div>
+      <div class="flag">${h(m.problems.join(', '))}</div>
+      ${m.relatedOrderId ? `<div class="small">น่าจะเกี่ยวกับ <a href="#" data-order="${m.relatedOrderId}">${m.relatedOrderId}</a></div>` : ''}
+      <div class="row" style="margin-top:8px"><input data-note="${m.id}" placeholder="บันทึกสั้น ๆ เช่น เพิ่มกันแดดใน A0006 แล้ว" style="flex:1"><button class="btn primary" data-resolve="${m.id}">ดูแล้ว</button></div>
+    </div>`).join('') || '<div class="muted">ไม่มี</div>'}</div>
+  </section>`;
+}
+function slipChip(m){
+  if (!m.image) return '';
+  const amt = m.image.amount != null ? ' ' + money(m.image.amount) : '';
+  return `<div class="slipchip">รูปสลิป${amt}${m.image.name ? ' (' + h(m.image.name) + ')' : ''}</div>`;
+}
+
+const SAMPLES = [
+  ['ครบทุกช่อง', 'ชื่อ: พรทิพย์ ชัยมงคล\nโทร 0871234567\nที่อยู่ 31 หมู่ 6 ต.บ้านใหม่ อ.ปากเกร็ด จ.นนทบุรี 11120\nเซรั่มหน้าใส 1\nลิปส้มอิฐ 2\nโอนแล้ว'],
+  ['บรรทัดเดียว เก็บปลายทาง', 'สมศักดิ์ ใจดี 0899998888 14/3 ถ.นิมมานเหมินท์ ต.สุเทพ อ.เมือง จ.เชียงใหม่ 50200 กันแดด 2 สบู่ 4 ก้อน เก็บปลายทาง'],
+  ['สองออเดอร์ในข้อความเดียว', 'ชื่อ อัญชลี มีสุข\nโทร 0811112222\nที่อยู่ 8 ซ.รามอินทรา 5 แขวงอนุสาวรีย์ เขตบางเขน กทม 10220\nโลชั่น 2\n-----\nชื่อ วีระ ทองคำ\nโทร 0933334444\nที่อยู่ 60 ต.ในเมือง อ.เมือง จ.ราชบุรี 70000\nเซ็ตหน้าใส 1'],
+  ['ขาดเบอร์', 'คุณแอน\nที่อยู่ 5 ถ.สุขุมวิท ต.บางพระ อ.ศรีราชา จ.ชลบุรี 20110\nลิปชมพูนม 1'],
+  ['ขอแก้ออเดอร์', 'คุณพรทิพย์ขอเปลี่ยนลิปเป็นสีชมพูนะคะ'],
+];
+function send(){
+  return `
+  <section class="box"><h2>ลองส่งออเดอร์เหมือนลูกทีมส่งมา</h2>
+    <div class="small muted">พิมพ์หรือวางข้อความแบบที่ลูกทีมส่งจริง แล้วดูว่าระบบอ่านได้อะไร และจะตอบลูกทีมกลับว่าอะไร${DEMO ? ' (ในเดโมใช้ตัวอ่านแบบกติกา ของจริงจะให้ AI อ่านข้อความที่เขียนไม่เป็นแบบและอ่านรูปสลิปด้วย)' : window.__AI__ ? ' (เปิดใช้ AI อ่านแล้ว)' : ''}</div>
+    <div class="row" style="margin-top:10px">${SAMPLES.map((s, i) => `<button class="btn small" data-sample="${i}">${h(s[0])}</button>`).join('')}</div>
+    <div class="two" style="margin-top:6px">
+      <div><label>ลูกทีม</label><select id="sMember">${state.members.map(m => `<option value="${m.id}">${h(m.code + ' ' + m.name)}</option>`).join('')}</select></div>
+      <div><label>ช่องทาง</label><select id="sChannel"><option value="line">LINE</option><option value="facebook">Facebook</option><option value="web">เว็บลูกทีม</option><option value="manual">แม่ค้าวางเอง</option></select></div>
+    </div>
+    <label>ข้อความ</label><textarea id="sText" placeholder="วางข้อความออเดอร์ที่นี่"></textarea>
+    <div class="row" style="margin-top:6px"><label style="margin:0;display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" id="sSlip" style="width:auto"> แนบรูปสลิป</label><input id="sAmt" type="number" placeholder="ยอดในสลิป" style="width:140px"></div>
+    <div class="row" style="margin-top:10px"><button class="btn primary" id="sGo">ส่งเข้าระบบ</button></div>
+    <div id="sOut"></div>
+  </section>`;
+}
+
+function members(){
+  const sm = hub.summary();
+  const base = DEMO ? '' : location.origin;
+  return `
+  <section class="box"><h2>ลูกทีม (${state.members.length})</h2>
+    <table><tr><th>รหัส</th><th>ชื่อ</th><th>LINE</th><th class="right">ออเดอร์วันนี้</th><th class="right">ค่าคอมวันนี้</th><th>ลิงก์ส่งออเดอร์</th></tr>
+    ${state.members.map(m => { const s = sm.byMember.find(x => x.memberId === m.id) || {orders:0, commission:0}; return `<tr><td><b>${h(m.code)}</b></td><td>${h(m.name)}</td><td>${m.lineUserId ? 'ผูกแล้ว' : '<span class="muted">ยังไม่ผูก</span>'}</td><td class="right">${s.orders}</td><td class="right">${money(s.commission)}</td><td class="small">${DEMO ? '<span class="muted">ใช้ได้เมื่อขึ้นเซิร์ฟเวอร์</span>' : `<a href="${h(base + '/m/' + m.token)}" target="_blank">เปิด</a>`}</td></tr>`; }).join('')}
+    </table>
+    <div class="small muted" style="margin-top:8px">ลูกทีมผูก LINE ครั้งเดียวโดยพิมพ์ "รหัส T01" ใน LINE ของร้าน หลังจากนั้นทุกข้อความจะรู้ว่าใครส่ง ส่วนลิงก์ส่งออเดอร์เป็นหน้าเว็บส่วนตัวของแต่ละคน</div>
+  </section>
+  <section class="box"><h2>เพิ่มลูกทีม</h2>
+    <div class="two"><div><label>รหัส</label><input id="mCode" placeholder="เช่น T06"></div><div><label>ชื่อเล่น</label><input id="mName"></div></div>
+    <div class="row" style="margin-top:10px"><button class="btn primary" id="mAdd">เพิ่ม</button></div>
+  </section>`;
+}
+
+function products(){
+  return `<section class="box"><h2>สินค้า (${state.products.length})</h2>
+    <table><tr><th>รหัส</th><th>ชื่อ</th><th class="right">ราคา</th><th class="right">สต็อก</th><th>คำที่ลูกทีมมักเรียก</th></tr>
+    ${state.products.map(p => `<tr><td>${h(p.id)}</td><td>${h(p.name)}</td><td class="right">${money(p.price)}</td><td class="right">${p.stock != null ? p.stock : '-'}</td><td class="small muted">${h((p.aliases || []).join(', '))}</td></tr>`).join('')}
+    </table>
+    <div class="small muted" style="margin-top:8px">ระบบใช้ "คำที่ลูกทีมมักเรียก" จับคู่ข้อความกับสินค้า ถ้าลูกทีมเรียกชื่อแบบใหม่บ่อย ๆ ให้เพิ่มคำนั้นไว้ตรงนี้ (หน้าแก้สินค้าจะทำในขั้นถัดไป)</div>
+  </section>`;
+}
+
+// ---------- หน้าต่างรายละเอียด ----------
+function openOrder(id){
+  const o = hub.order(id); if (!o) return;
+  const m = hub.message(o.messageId);
+  const slip = o.payment.slipMessageId ? hub.message(o.payment.slipMessageId) : null;
+  const next = {incomplete: [], awaiting_payment: ['paid'], paid: ['packed'], packed: ['shipped'], shipped: ['done', 'returned'], done: [], cancelled: [], returned: []}[o.status];
+  const nextLabel = {paid: 'ยืนยันว่าจ่ายแล้ว', packed: 'แพ็กแล้ว', shipped: 'ส่งแล้ว', done: 'ลูกค้าได้รับแล้ว', returned: 'ของตีกลับ'};
+  $('#sheet').innerHTML = `
+    <button class="close" data-close>×</button>
+    <h3>${o.id} ${pill(o.status)}</h3>
+    <div class="small muted">${h(memberName(o.memberId))} · ${h(chName[o.channel] || o.channel)} · รับเมื่อ ${timeText(o.createdAt)} · ระบบอ่านมั่นใจ ${Math.round(o.confidence * 100)}%${m && m.parser === 'claude' ? ' (AI)' : ''}</div>
+    ${o.missing.length ? `<div class="missing">ยังขาด: ${h(o.missing.join(', '))}</div>` : ''}
+    ${o.flags.filter(f => !f.startsWith('อาจซ้ำ')).map(f => `<div class="missing">${h(f)}</div>`).join('')}
+    ${o.duplicateOf ? `<div class="missing">หน้าตาเหมือน <a href="#" data-order="${o.duplicateOf}">${o.duplicateOf}</a> (เบอร์เดียวกัน สินค้าเหมือนกัน ภายใน 24 ชม.) <div class="row" style="margin-top:6px"><button class="btn" data-notdup="${o.id}">ไม่ซ้ำ เป็นออเดอร์ใหม่</button><button class="btn danger" data-cancel="${o.id}">ซ้ำจริง ยกเลิกอันนี้</button></div></div>` : ''}
+    <div class="two" style="margin-top:10px">
+      <div>
+        <label>ข้อความต้นฉบับ ${m ? m.id : ''}</label>
+        <div class="orig">${h(m ? m.text || '(ไม่มีข้อความ)' : '')}</div>${m ? slipChip(m) : ''}
+        ${slip ? `<label>สลิป ${slip.id}</label>${slipChip(slip)} ${o.payment.mismatch ? '<span class="flag">ยอดไม่ตรง</span>' : '<span class="small" style="color:var(--green)">ยอดตรง</span>'}` : ''}
+        <label>ประวัติ</label><ul class="hist">${o.history.map(x => `<li>${timeText(x.at)} ${h(x.by)}: ${h(x.action)}</li>`).join('')}</ul>
+      </div>
+      <div>
+        <label>ชื่อลูกค้า</label><input id="fName" value="${h(o.customerName)}">
+        <label>เบอร์โทร</label><input id="fPhone" value="${h(o.phone)}" inputmode="tel">
+        <label>ที่อยู่</label><textarea id="fAddr" style="min-height:70px">${h(o.address)}</textarea>
+        <label>รหัสไปรษณีย์</label><input id="fPost" value="${h(o.postcode)}" inputmode="numeric">
+        <label>สินค้า</label>
+        <div class="items" id="fItems">${o.items.map(itemRow).join('')}</div>
+        <button class="btn small" id="addItem">เพิ่มสินค้า</button>
+        <div class="row" style="margin-top:8px"><span>ค่าสินค้า ${money(o.subtotal)} ค่าส่ง ${money(o.shipping)}</span><span class="spacer"></span><b>รวม ${money(o.total)}</b></div>
+        <label>การจ่ายเงิน</label><select id="fPay">${[['unknown', 'ยังไม่รู้'], ['transfer', 'โอน'], ['cod', 'เก็บปลายทาง']].map(([v, l]) => `<option value="${v}" ${o.payment.method === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <label>เลขพัสดุ</label><input id="fTrack" value="${h(o.trackingNo)}">
+        <label>หมายเหตุ</label><input id="fNote" value="${h(o.note)}">
+        <div class="row" style="margin-top:12px">
+          <button class="btn" id="fSave">บันทึก</button>
+          ${o.status === 'incomplete' ? '<button class="btn primary" id="fConfirm">บันทึกและยืนยันออเดอร์</button>' : ''}
+          ${next.map(n => `<button class="btn primary" data-status="${n}">${h(nextLabel[n])}</button>`).join('')}
+          ${!['cancelled', 'done'].includes(o.status) ? `<button class="btn danger" data-cancel="${o.id}">ยกเลิก</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+  $('#modal').classList.add('on');
+  $('#modal').dataset.order = id;
+  bindSheet(o);
+}
+function itemRow(it){
+  return `<div class="itrow"><select data-iprod>${state.products.map(p => `<option value="${p.id}" ${it && it.productId === p.id ? 'selected' : ''}>${h(p.name)} ${p.price}</option>`).join('')}</select><input data-iqty type="number" min="0" value="${it ? it.qty : 1}"><button class="btn" data-irm title="ลบ">×</button></div>`;
+}
+function readForm(){
+  return {
+    customerName: $('#fName').value, phone: $('#fPhone').value, address: $('#fAddr').value, postcode: $('#fPost').value,
+    trackingNo: $('#fTrack').value, note: $('#fNote').value, paymentMethod: $('#fPay').value,
+    items: [...document.querySelectorAll('#fItems .itrow')].map(r => ({productId: $('[data-iprod]', r).value, qty: Number($('[data-iqty]', r).value) || 0})),
+  };
+}
+function bindSheet(o){
+  const sheet = $('#sheet');
+  $('#addItem').onclick = () => { $('#fItems').insertAdjacentHTML('beforeend', itemRow(null)); bindRm(); };
+  const bindRm = () => sheet.querySelectorAll('[data-irm]').forEach(b => b.onclick = () => b.parentElement.remove());
+  bindRm();
+  $('#fSave').onclick = () => act(async () => { await call('updateOrder', o.id, readForm()); openOrder(o.id); }, 'บันทึกแล้ว');
+  if ($('#fConfirm')) $('#fConfirm').onclick = () => act(async () => { const r = await call('updateOrder', o.id, Object.assign(readForm(), {confirm: true})); openOrder(o.id); if ((r || hub.order(o.id)).status === 'incomplete') throw new Error('ยังยืนยันไม่ได้ ยังขาดข้อมูล'); }, 'ยืนยันออเดอร์แล้ว');
+  sheet.querySelectorAll('[data-status]').forEach(b => b.onclick = () => act(async () => {
+    if (b.dataset.status === 'shipped' && $('#fTrack').value !== o.trackingNo) await call('updateOrder', o.id, {trackingNo: $('#fTrack').value});
+    await call('setStatus', o.id, b.dataset.status); openOrder(o.id);
+  }, 'เปลี่ยนสถานะแล้ว'));
+  sheet.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => { if (confirm('ยกเลิกออเดอร์ ' + o.id + ' ?')) act(async () => { await call('setStatus', o.id, 'cancelled'); openOrder(o.id); }, 'ยกเลิกแล้ว'); });
+  sheet.querySelectorAll('[data-notdup]').forEach(b => b.onclick = () => act(async () => { await call('updateOrder', o.id, {clearFlags: true}); openOrder(o.id); }, 'ยืนยันว่าไม่ซ้ำแล้ว'));
+  sheet.querySelectorAll('[data-order]').forEach(a => a.onclick = (e) => { e.preventDefault(); openOrder(a.dataset.order); });
+  sheet.querySelector('[data-close]').onclick = closeModal;
+}
+function closeModal(){ $('#modal').classList.remove('on'); render(); }
+function openMessage(id){
+  const m = hub.message(id); if (!m) return;
+  if (m.orderIds.length) return openOrder(m.orderIds[0]);
+  tab = 'review'; render();
+}
+function openPack(){
+  const p = hub.packList();
+  $('#sheet').innerHTML = `<button class="close" data-close>×</button><h3>ใบแพ็กของ (${p.orders.length} ออเดอร์ที่จ่ายแล้ว)</h3>
+    <table><tr><th>สินค้า</th><th class="right">ต้องหยิบ</th></tr>${Object.entries(p.totals).map(([n, q]) => `<tr><td>${h(n)}</td><td class="right"><b>${q}</b></td></tr>`).join('')}</table>
+    <div class="list" style="margin-top:12px">${p.orders.map(o => `<div class="card" style="cursor:default"><b>${o.id}</b> ${h(o.customerName)} ${h(o.phone)}<div class="small">${h(o.address)} ${h(o.postcode)}</div><div class="small muted">${h(o.items.map(i => i.name + ' x' + i.qty).join(', '))}${o.payment.method === 'cod' ? ' · เก็บปลายทาง ' + money(o.total) : ''}</div></div>`).join('') || '<div class="muted">ไม่มีออเดอร์รอแพ็ก</div>'}</div>
+    <div class="row noprint" style="margin-top:12px"><button class="btn primary" onclick="window.print()">พิมพ์</button></div>`;
+  $('#modal').classList.add('on');
+  $('#sheet [data-close]').onclick = closeModal;
+}
+
+// ---------- ผูกปุ่ม ----------
+function bind(){
+  const main = $('#main');
+  main.querySelectorAll('[data-order]').forEach(el => el.onclick = (e) => { e.preventDefault(); openOrder(el.dataset.order); });
+  main.querySelectorAll('[data-msg]').forEach(el => el.onclick = (e) => { e.preventDefault(); openMessage(el.dataset.msg); });
+  main.querySelectorAll('[data-filter]').forEach(el => el.onclick = () => { filter = el.dataset.filter; render(); });
+  if ($('#q')) { $('#q').oninput = (e) => { query = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); }; }
+  if ($('#packBtn')) $('#packBtn').onclick = openPack;
+  main.querySelectorAll('[data-resolve]').forEach(b => b.onclick = () => { const n = main.querySelector(`[data-note="${b.dataset.resolve}"]`); act(() => call('resolveMessage', b.dataset.resolve, n ? n.value : 'ไม่ใช่สลิปออเดอร์'), 'บันทึกว่าดูแล้ว'); });
+  main.querySelectorAll('[data-linkslip]').forEach(b => b.onclick = () => { const sel = main.querySelector(`[data-slipsel="${b.dataset.linkslip}"]`); if (!sel.value) return toast('เลือกออเดอร์ก่อน'); act(() => call('linkSlip', b.dataset.linkslip, sel.value), 'จับคู่สลิปแล้ว'); });
+  main.querySelectorAll('[data-sample]').forEach(b => b.onclick = () => { $('#sText').value = SAMPLES[b.dataset.sample][1]; });
+  if ($('#sGo')) $('#sGo').onclick = () => act(async () => {
+    const text = $('#sText').value;
+    const slip = $('#sSlip').checked;
+    if (!text.trim() && !slip) throw new Error('ยังไม่มีข้อความ');
+    const r = await call('ingest', {member: $('#sMember').value, channel: $('#sChannel').value, text, image: slip ? {kind: 'slip', amount: $('#sAmt').value ? Number($('#sAmt').value) : null, name: 'ทดสอบ.jpg'} : null});
+    const keep = {m: $('#sMember').value, c: $('#sChannel').value};
+    render();
+    $('#sMember').value = keep.m; $('#sChannel').value = keep.c;
+    const os = (r.orders || []).map(o => hub.order(o.id || o));
+    $('#sOut').innerHTML = `<label>ระบบตอบลูกทีมกลับว่า</label><div class="reply">${h(r.reply)}</div>
+      ${os.length ? `<label>ออเดอร์ที่สร้าง</label><div class="list">${os.map(o => orderCard(o, false)).join('')}</div>` : '<div class="muted small" style="margin-top:8px">ไม่ได้สร้างออเดอร์ ข้อความนี้ไปรอในหน้าต้องตรวจ</div>'}`;
+    $('#sOut').querySelectorAll('[data-order]').forEach(el => el.onclick = () => openOrder(el.dataset.order));
+  }, 'ส่งเข้าระบบแล้ว', true);
+  if ($('#mAdd')) $('#mAdd').onclick = () => act(() => call('addMember', {code: $('#mCode').value, name: $('#mName').value}), 'เพิ่มลูกทีมแล้ว');
+}
+
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
+$('#modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
+function tick(){ $('#clock').textContent = new Date().toLocaleString('th-TH', {weekday: 'short', hour: '2-digit', minute: '2-digit'}); }
+tick(); setInterval(tick, 30000);
+
+(async function start(){
+  if (DEMO) { demoLoad(false); render(); return; }
+  try { await call('getState'); render(); } catch (e) { $('#main').innerHTML = '<div class="missing">' + h(e.message) + '</div>'; }
+  setInterval(async () => { if ($('#modal').classList.contains('on') || document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return; try { await call('getState'); render(); } catch (e) {} }, 30000);
+})();
+})();
+</script>
+</body>
+</html>

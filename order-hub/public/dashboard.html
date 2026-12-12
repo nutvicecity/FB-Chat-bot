@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>กล่องออเดอร์</title>
+<meta name="claude:search" content="แดชบอร์ดกล่องออเดอร์สำหรับร้านออนไลน์ที่มีลูกทีมช่วยขาย รวมออเดอร์จาก LINE เว็บ และข้อความที่วางเอง แสดงออเดอร์ตามสถานะ งานที่ค้างเกินเวลา รายการที่ต้องตรวจ ใบแพ็กของ และยอดของลูกทีม คล้ายระบบหลังร้านหรือ order management แบบง่ายบนมือถือ">
 <style>
-:root{--bg:#f6f5f2;--card:#fff;--ink:#1f2328;--muted:#6b6f76;--line:#e4e2dc;--accent:#0f766e;--accent-2:#e6f3f1;--red:#c2410c;--red-bg:#fdeee6;--amber:#a16207;--amber-bg:#fdf6e3;--green:#15803d;--green-bg:#e9f7ee;--blue:#1d4ed8;--blue-bg:#eaf0fd;--r:12px}
+:root{color-scheme:light;--bg:#f6f5f2;--card:#fff;--ink:#1f2328;--muted:#6b6f76;--line:#e4e2dc;--accent:#0f766e;--accent-2:#e6f3f1;--red:#c2410c;--red-bg:#fdeee6;--amber:#a16207;--amber-bg:#fdf6e3;--green:#15803d;--green-bg:#e9f7ee;--blue:#1d4ed8;--blue-bg:#eaf0fd;--r:12px}
 *{box-sizing:border-box}
 body{margin:0;font-family:"Noto Sans Thai","Sarabun","Leelawadee UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
 header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -364,7 +365,11 @@ function bindSheet(o){
     if (b.dataset.status === 'shipped' && $('#fTrack').value !== o.trackingNo) await call('updateOrder', o.id, {trackingNo: $('#fTrack').value});
     await call('setStatus', o.id, b.dataset.status); openOrder(o.id);
   }, 'เปลี่ยนสถานะแล้ว'));
-  sheet.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => { if (confirm('ยกเลิกออเดอร์ ' + o.id + ' ?')) act(async () => { await call('setStatus', o.id, 'cancelled'); openOrder(o.id); }, 'ยกเลิกแล้ว'); });
+  // กดสองครั้งเพื่อยืนยันการยกเลิก
+  sheet.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => {
+    if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'กดอีกครั้งเพื่อยืนยันยกเลิก'; return; }
+    act(async () => { await call('setStatus', o.id, 'cancelled'); openOrder(o.id); }, 'ยกเลิกแล้ว');
+  });
   sheet.querySelectorAll('[data-notdup]').forEach(b => b.onclick = () => act(async () => { await call('updateOrder', o.id, {clearFlags: true}); openOrder(o.id); }, 'ยืนยันว่าไม่ซ้ำแล้ว'));
   sheet.querySelectorAll('[data-order]').forEach(a => a.onclick = (e) => { e.preventDefault(); openOrder(a.dataset.order); });
   sheet.querySelector('[data-close]').onclick = closeModal;
@@ -380,7 +385,8 @@ function openPack(){
   $('#sheet').innerHTML = `<button class="close" data-close>×</button><h3>ใบแพ็กของ (${p.orders.length} ออเดอร์ที่จ่ายแล้ว)</h3>
     <table><tr><th>สินค้า</th><th class="right">ต้องหยิบ</th></tr>${Object.entries(p.totals).map(([n, q]) => `<tr><td>${h(n)}</td><td class="right"><b>${q}</b></td></tr>`).join('')}</table>
     <div class="list" style="margin-top:12px">${p.orders.map(o => `<div class="card" style="cursor:default"><b>${o.id}</b> ${h(o.customerName)} ${h(o.phone)}<div class="small">${h(o.address)} ${h(o.postcode)}</div><div class="small muted">${h(o.items.map(i => i.name + ' x' + i.qty).join(', '))}${o.payment.method === 'cod' ? ' · เก็บปลายทาง ' + money(o.total) : ''}</div></div>`).join('') || '<div class="muted">ไม่มีออเดอร์รอแพ็ก</div>'}</div>
-    <div class="row noprint" style="margin-top:12px"><button class="btn primary" onclick="window.print()">พิมพ์</button></div>`;
+    ${DEMO ? '' : '<div class="row noprint" style="margin-top:12px"><button class="btn primary" id="printBtn">พิมพ์</button></div>'}`;
+  if ($('#printBtn')) $('#printBtn').onclick = () => window.print();
   $('#modal').classList.add('on');
   $('#sheet [data-close]').onclick = closeModal;
 }

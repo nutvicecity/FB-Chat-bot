@@ -7,8 +7,22 @@ const messenger = require('./messenger');
 const { handle, orderConfirmText, adminText } = require('./bot');
 
 const store = new Store(config.dataDir);
-const loadProducts = () =>
-  JSON.parse(fs.readFileSync(path.join(config.dataDir, 'products.json'), 'utf8'));
+const EXAMPLE_PRODUCTS = path.join(__dirname, '..', 'data', 'products.example.json');
+// อ่านรายการสินค้าใหม่ทุกข้อความ ถ้ายังไม่มี products.json ใช้ไฟล์ตัวอย่างแทน
+function loadProducts(dir = config.dataDir) {
+  const f = path.join(dir, 'products.json');
+  return JSON.parse(fs.readFileSync(fs.existsSync(f) ? f : EXAMPLE_PRODUCTS, 'utf8'));
+}
+
+// ทำข้อความของลูกค้าคนเดียวกันทีละข้อความ กันตะกร้าเพี้ยนเมื่อพิมพ์รัว ๆ
+const queues = new Map();
+function enqueue(psid, job) {
+  const prev = queues.get(psid) || Promise.resolve();
+  const next = prev.then(job, job);
+  queues.set(psid, next);
+  next.finally(() => { if (queues.get(psid) === next) queues.delete(psid); });
+  return next;
+}
 
 async function processEvent(ev, deps = { store, send: messenger.send }) {
   const psid = ev.sender && ev.sender.id;
@@ -20,7 +34,13 @@ async function processEvent(ev, deps = { store, send: messenger.send }) {
       : null;
   if (!psid || !input) return;
 
-  const result = handle({ session: deps.store.getSession(psid), products: loadProducts(), input });
+  let products;
+  try { products = loadProducts(); }
+  catch (e) {
+    console.error('products.json อ่านไม่ได้', e.message);
+    return deps.send(psid, 'ขออภัยค่ะ ระบบสั่งซื้อขัดข้องชั่วคราว ทางร้านจะติดต่อกลับโดยเร็วนะคะ');
+  }
+  const result = handle({ session: deps.store.getSession(psid), products, input });
   let replies = result.replies;
   if (result.order) {
     const order = deps.store.addOrder({ psid, ...result.order });
@@ -39,6 +59,18 @@ function readBody(req) {
     req.on('error', reject);
   });
 }
+
+// แอดมินเข้าได้ทั้ง Bearer token และรหัสผ่านแบบ Basic (ชื่อผู้ใช้อะไรก็ได้ รหัสผ่าน = ADMIN_TOKEN)
+function isAdmin(req, token = config.adminToken) {
+  if (!token) return false;
+  const h = req.headers.authorization || '';
+  let given = '';
+  if (h.startsWith('Bearer ')) given = h.slice(7);
+  else if (h.startsWith('Basic ')) given = Buffer.from(h.slice(6), 'base64').toString('utf8').split(':').slice(1).join(':');
+  const a = Buffer.from(given), b = Buffer.from(token);
+  return a.length === b.length && require('crypto').timingSafeEqual(a, b);
+}
+const ADMIN_HTML = fs.readFileSync(path.join(__dirname, 'admin.html'), 'utf8');
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -64,14 +96,21 @@ const server = http.createServer(async (req, res) => {
       if (body.object === 'page') {
         for (const entry of body.entry || [])
           for (const ev of entry.messaging || [])
-            await processEvent(ev).catch(e => console.error('event error', e));
+            await enqueue(ev.sender && ev.sender.id, () => processEvent(ev))
+              .catch(e => console.error('event error', e));
       }
       return;
     }
 
-    if (url.pathname === '/admin/orders') {
-      const tok = (req.headers.authorization || '').replace(/^Bearer\s+/, '');
-      if (!config.adminToken || tok !== config.adminToken) return json(401, { error: 'unauthorized' });
+    if (url.pathname === '/admin' || url.pathname === '/admin/orders') {
+      if (!isAdmin(req)) {
+        res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="orders", charset="UTF-8"' });
+        return res.end('unauthorized');
+      }
+      if (url.pathname === '/admin') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(ADMIN_HTML);
+      }
       if (req.method === 'GET') return json(200, store.listOrders());
       if (req.method === 'PATCH') {
         const { id, status } = JSON.parse((await readBody(req)).toString('utf8') || '{}');
@@ -90,4 +129,4 @@ const server = http.createServer(async (req, res) => {
 if (require.main === module) {
   server.listen(config.port, () => console.log(`FB order bot listening on :${config.port}`));
 }
-module.exports = { server, processEvent };
+module.exports = { server, processEvent, loadProducts, isAdmin, enqueue };

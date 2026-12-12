@@ -1,3 +1,4 @@
 node_modules
 .env
 data/*.json
+!data/products.example.json

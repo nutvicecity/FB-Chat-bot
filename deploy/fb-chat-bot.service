@@ -1,0 +1,15 @@
+[Unit]
+Description=FB Chat Bot (Messenger order bot)
+After=network.target
+
+[Service]
+Type=simple
+User=fbbot
+WorkingDirectory=/opt/fb-chat-bot
+ExecStart=/usr/bin/node src/server.js
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target

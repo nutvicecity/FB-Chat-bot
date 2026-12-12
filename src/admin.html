@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ออเดอร์</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:12px;background:#f6f6f6;color:#222}
+h1{font-size:20px;margin:4px 0 12px}
+.o{background:#fff;border-radius:10px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px #0001}
+.h{display:flex;justify-content:space-between;font-weight:600}
+.s{font-size:12px;padding:2px 8px;border-radius:10px;background:#eee}
+.new{background:#ffe9b3}.paid{background:#cdeccf}.shipped{background:#cfe0ff}.cancelled{background:#f3c9c9}
+small{color:#666} ul{margin:6px 0;padding-left:18px}
+select,button{font-size:14px;padding:4px}
+</style></head><body>
+<h1>ออเดอร์ <button onclick="load()">รีเฟรช</button></h1>
+<div id="list">กำลังโหลด...</div>
+<script>
+const L={new:'ใหม่',paid:'จ่ายแล้ว',shipped:'ส่งแล้ว',cancelled:'ยกเลิก'};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function load(){
+  const r=await fetch('/admin/orders',{credentials:'same-origin'});
+  const os=(await r.json()).slice().reverse();
+  document.getElementById('list').innerHTML=os.length?os.map(o=>`
+  <div class="o"><div class="h"><span>${esc(o.id)} · ฿${Number(o.total).toLocaleString()}</span>
+  <span class="s ${esc(o.status)}">${L[o.status]||esc(o.status)}</span></div>
+  <small>${new Date(o.createdAt).toLocaleString('th-TH')}</small>
+  <ul>${o.items.map(i=>`<li>${esc(i.name)} x${i.qty}</li>`).join('')}</ul>
+  <div>👤 ${esc(o.customer.name)} 📞 <a href="tel:${esc(o.customer.phone)}">${esc(o.customer.phone)}</a></div>
+  <div>📍 ${esc(o.customer.address)}</div>
+  <div style="margin-top:6px"><select onchange="setS('${esc(o.id)}',this.value)">
+  ${Object.keys(L).map(k=>`<option value="${k}"${k===o.status?' selected':''}>${L[k]}</option>`).join('')}</select></div></div>`).join(''):'ยังไม่มีออเดอร์';
+}
+async function setS(id,status){
+  await fetch('/admin/orders',{method:'PATCH',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,status})});
+  load();
+}
+load(); setInterval(load,30000);
+</script></body></html>

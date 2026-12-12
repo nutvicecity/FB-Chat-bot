@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const config = require('./config');
 
-const API = 'https://graph.facebook.com/v19.0/me/messages';
+const API = `https://graph.facebook.com/${process.env.GRAPH_API_VERSION || 'v19.0'}/me/messages`;
 
 // ตรวจลายเซ็น X-Hub-Signature-256 จาก Facebook
 function verifySignature(rawBody, header, secret = config.appSecret) {

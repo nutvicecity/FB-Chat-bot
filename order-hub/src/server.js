@@ -6,6 +6,7 @@ const { Hub } = require('./core');
 const openStore = require('./store');
 const ai = require('./ai');
 const line = require('./line');
+const { Auth, can, viewFor, packerGuard, ROLE_TH } = require('./auth');
 
 const ROOT = path.join(__dirname, '..');
 const config = {
@@ -41,28 +42,65 @@ function createApp(opts = {}) {
     return r;
   }
 
-  const localOnly = !cfg.adminPassword && ['127.0.0.1', 'localhost', '::1'].includes(cfg.host);
-  function adminOk(req) {
-    if (localOnly) return true;
-    if (!cfg.adminPassword) return false;
-    const h = req.headers.authorization || '';
-    if (h.startsWith('Bearer ')) return safeEq(h.slice(7), cfg.adminPassword);
-    if (h.startsWith('Basic ')) {
-      const [, pass = ''] = Buffer.from(h.slice(6), 'base64').toString().split(':');
-      return safeEq(pass, cfg.adminPassword);
-    }
-    return false;
+  const auth = store.db ? new Auth(store.db) : null; // ต้องใช้ SQLite; ถ้าไม่มี ใช้รหัสผ่านเดียวแบบเดิม
+  if (auth && !auth.count() && cfg.adminPassword && opts.bootstrapOwner !== false) {
+    // ครั้งแรกที่ตั้ง ADMIN_PASSWORD ให้สร้างเจ้าของชื่อ owner จากรหัสนั้น (ไม่มีรหัสผ่านตั้งต้นในโค้ด)
+    if (cfg.adminPassword.length >= 8) auth.addUser({ username: 'owner', display: 'เจ้าของ', role: 'owner', password: cfg.adminPassword });
   }
+  const loopback = ['127.0.0.1', 'localhost', '::1'].includes(cfg.host);
+  const localOnly = () => !cfg.adminPassword && loopback && !(auth && auth.count()); // โหมดลองบนเครื่องตัวเอง ยังไม่มีบัญชี
+  const LEGACY = { username: 'admin', display: 'แม่ค้า', role: 'owner', legacy: true };
+  const cookieOf = (req, name) => { const m = (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(name + '=')); return m ? decodeURIComponent(m.slice(name.length + 1)) : ''; };
+  function actor(req) {
+    if (localOnly()) return LEGACY;
+    if (auth) {
+      const u = auth.fromSession(cookieOf(req, 'oh_session'));
+      if (u) return u;
+    }
+    const h = req.headers.authorization || '';
+    if (h.startsWith('Basic ')) {
+      const raw = Buffer.from(h.slice(6), 'base64').toString();
+      const i = raw.indexOf(':');
+      const user = raw.slice(0, i), pass = raw.slice(i + 1);
+      if (auth) { const u = auth.verifyBasic(user, pass); if (u) return u; }
+      if (cfg.adminPassword && safeEq(pass, cfg.adminPassword)) return LEGACY;
+    }
+    if (h.startsWith('Bearer ') && cfg.adminPassword && safeEq(h.slice(7), cfg.adminPassword)) return LEGACY;
+    return null;
+  }
+  // กัน CSRF: คำสั่งเขียนต้องเป็น JSON และถ้ามี Origin ต้องเป็นโฮสต์เดียวกัน (คุกกี้เป็น SameSite=Strict อยู่แล้ว)
+  const sameOrigin = (req) => {
+    if (!/^application\/json/i.test(req.headers['content-type'] || '')) return false;
+    const o = req.headers.origin;
+    return !o || (() => { try { return new URL(o).host === req.headers.host; } catch { return false; } })();
+  };
+  function needLogin(req, res, api) {
+    if (api) return json(res, 401, { error: 'ยังไม่ได้ล็อกอิน' });
+    if (auth && auth.count() && /text\/html/.test(req.headers.accept || '')) { res.writeHead(302, { Location: '/login' }); return res.end(); }
+    if (!cfg.adminPassword && !(auth && auth.count())) return json(res, 403, { error: 'forbidden' });
+    res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="order-hub", charset="UTF-8"', 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('ต้องล็อกอิน');
+  }
+  const secureCookie = /^https:/.test(cfg.publicUrl || '');
 
   const RPC = {
     getState: () => null,
-    setStatus: (id, status) => hub.setStatus(id, status, 'แม่ค้า'),
-    updateOrder: (id, patch) => hub.updateOrder(id, patch, 'แม่ค้า'),
-    resolveMessage: (id, note) => hub.resolveMessage(id, note, 'แม่ค้า'),
-    linkSlip: (messageId, orderId) => hub.linkSlip(messageId, orderId, 'แม่ค้า'),
-    addMember: (m) => hub.addMember(m),
-    ingest: (input) => ingest({ member: input.member, channel: input.channel || 'manual', text: input.text, image: input.image || null }),
+    setStatus: (a, id, status) => hub.setStatus(id, status, a.display),
+    updateOrder: (a, id, patch) => hub.updateOrder(id, patch, a.display),
+    resolveMessage: (a, id, note) => hub.resolveMessage(id, note, a.display),
+    linkSlip: (a, messageId, orderId) => hub.linkSlip(messageId, orderId, a.display),
+    addMember: (a, m) => hub.addMember(m),
+    ingest: (a, input) => ingest({ member: input.member, channel: input.channel || 'manual', text: input.text, image: input.image || null }),
+    setReminders: (a, patch) => reminders.configure(patch),
+    listUsers: () => needAuth().list(),
+    addUser: (a, u) => needAuth().addUser(u),
+    setUserRole: (a, id, role) => needAuth().setRole(id, role),
+    setUserActive: (a, id, active) => { if (a.id === id && !active) throw new Error('ปิดบัญชีตัวเองไม่ได้'); return needAuth().setActive(id, !!active); },
+    resetPassword: (a, id, pw) => { needAuth().setPassword(id, pw); return true; },
+    lineBindCode: (a) => { if (!a.id) throw new Error('ต้องล็อกอินด้วยบัญชีผู้ใช้'); return needAuth().createBindCode(a.id); },
   };
+  function needAuth() { if (!auth) throw new Error('ระบบบัญชีผู้ใช้ต้องใช้ที่เก็บข้อมูล SQLite'); return auth; }
+  const reminders = opts.reminders || { configure: () => { throw new Error('ยังไม่เปิดระบบเตือน'); } };
 
   async function handle(req, res) {
     const url = new URL(req.url, 'http://x');
@@ -71,18 +109,48 @@ function createApp(opts = {}) {
       if (p === '/health') return json(res, 200, { ok: true, ai: ai.enabled(), vision: ai.visionEnabled(), line: !!cfg.lineSecret });
       if (p === '/core.js') return file(res, path.join(__dirname, 'core.js'), 'application/javascript');
 
-      if (p === '/' || p === '/admin') {
-        if (!adminOk(req)) return askAuth(res, localOnly);
+      if (p === '/login' && req.method === 'GET') return file(res, path.join(ROOT, 'public', 'login.html'), 'text/html');
+      if (p === '/api/login' && req.method === 'POST') {
+        if (!auth) return json(res, 400, { error: 'ระบบบัญชีผู้ใช้ต้องใช้ SQLite' });
+        if (!sameOrigin(req)) return json(res, 403, { error: 'forbidden' });
+        const { username, password } = JSON.parse((await body(req)).toString() || '{}');
+        try {
+          const r = auth.login(username, password, req.socket.remoteAddress);
+          res.setHeader('Set-Cookie', `oh_session=${r.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${r.maxAge}${secureCookie ? '; Secure' : ''}`);
+          return json(res, 200, { user: r.user, home: r.user.role === 'packer' ? '/pack' : '/admin' });
+        } catch (e) { return json(res, e.status || 400, { error: e.message }); }
+      }
+      if (p === '/api/logout' && req.method === 'POST') {
+        if (auth) auth.logout(cookieOf(req, 'oh_session'));
+        res.setHeader('Set-Cookie', 'oh_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
+        return json(res, 200, { ok: true });
+      }
+      if (p === '/api/me') {
+        const a = actor(req);
+        return a ? json(res, 200, { user: { username: a.username, display: a.display, role: a.role, roleTh: ROLE_TH[a.role] } }) : json(res, 401, { error: 'ยังไม่ได้ล็อกอิน' });
+      }
+
+      if (p === '/' || p === '/admin' || p === '/pack') {
+        const a = actor(req);
+        if (!a) return needLogin(req, res);
+        if (p === '/pack') return file(res, path.join(ROOT, 'public', 'pack.html'), 'text/html');
+        if (a.role === 'packer') { res.writeHead(302, { Location: '/pack' }); return res.end(); }
         return file(res, path.join(ROOT, 'public', 'dashboard.html'), 'text/html');
       }
       if (p === '/api/call' && req.method === 'POST') {
-        if (!adminOk(req)) return askAuth(res, localOnly);
+        const a = actor(req);
+        if (!a) return needLogin(req, res, true);
+        if (!sameOrigin(req)) return json(res, 403, { error: 'forbidden' });
         const { method, args = [] } = JSON.parse((await body(req)).toString() || '{}');
         if (!Object.prototype.hasOwnProperty.call(RPC, method)) return json(res, 400, { error: 'ไม่รู้จักคำสั่ง ' + method });
+        if (!can(a.role, method)) return json(res, 403, { error: 'บทบาท' + ROLE_TH[a.role] + 'ใช้คำสั่งนี้ไม่ได้' });
         let result;
-        try { result = await RPC[method](...args); } catch (e) { return json(res, 400, { error: e.message }); }
+        try {
+          if (a.role === 'packer') packerGuard(hub, method, args);
+          result = await RPC[method](a, ...args);
+        } catch (e) { return json(res, 400, { error: e.message }); }
         if (method !== 'getState' && method !== 'ingest') save();
-        return json(res, 200, { result, state: hub.state, ai: ai.enabled() });
+        return json(res, 200, { result, state: viewFor(hub.state, a.role), ai: ai.enabled(), me: { username: a.username, display: a.display, role: a.role, roleTh: ROLE_TH[a.role] } });
       }
 
       // หน้าส่งออเดอร์ของลูกทีม เข้าด้วยลิงก์ลับของแต่ละคน
@@ -129,6 +197,11 @@ function createApp(opts = {}) {
     const msg = ev.message;
     const say = (t) => lineApi.reply(ev.replyToken, t, cfg.lineToken);
     if (msg.type === 'text') {
+      const staff = auth && msg.text.trim().match(/^(?:ผูก|bind)\s+(\d{6})$/i);
+      if (staff) {
+        const u = auth.consumeBindCode(staff[1], uid);
+        return say(u ? `ผูก LINE นี้กับบัญชี ${u.display} (${u.roleTh}) แล้ว จะได้รับการเตือนงานค้างที่นี่` : 'รหัสไม่ถูกต้องหรือหมดอายุ ขอรหัสใหม่ในแดชบอร์ด');
+      }
       const bind = msg.text.trim().match(/^(?:รหัส|ผูก|code)\s*[:：]?\s*([A-Za-z]{1,3}\d{1,4})$/i);
       if (bind) {
         const mem = hub.bindLine(uid, bind[1]);
@@ -150,7 +223,7 @@ function createApp(opts = {}) {
   }
 
   const server = http.createServer(handle);
-  return { server, hub, store, config: cfg };
+  return { server, hub, store, auth, config: cfg };
 }
 
 function safeEq(a, b) {
@@ -166,13 +239,6 @@ function file(res, f, type) {
   res.writeHead(200, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' });
   fs.createReadStream(f).pipe(res);
 }
-function askAuth(res, localOnly) {
-  if (!localOnly) {
-    res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="order-hub", charset="UTF-8"', 'Content-Type': 'text/plain; charset=utf-8' });
-    return res.end('ต้องใส่รหัสผ่านแม่ค้า');
-  }
-  return json(res, 403, { error: 'forbidden' });
-}
 function body(req, limit = 1024 * 1024) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -184,9 +250,9 @@ function body(req, limit = 1024 * 1024) {
 }
 
 if (require.main === module) {
-  const { server, config: cfg } = createApp();
-  if (!cfg.adminPassword && !['127.0.0.1', 'localhost', '::1'].includes(cfg.host)) {
-    console.error('เปิดให้คนนอกเข้าได้ต้องตั้ง ADMIN_PASSWORD ก่อน');
+  const { server, config: cfg, auth } = createApp();
+  if (!cfg.adminPassword && !(auth && auth.count()) && !['127.0.0.1', 'localhost', '::1'].includes(cfg.host)) {
+    console.error('เปิดให้คนนอกเข้าได้ต้องมีบัญชีผู้ใช้ (npm run user -- add ...) หรือตั้ง ADMIN_PASSWORD (ยาว 8 ตัวขึ้นไป) ก่อน');
     process.exit(1);
   }
   server.listen(cfg.port, cfg.host, () => {

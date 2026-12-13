@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node src/server.js",
     "test": "node --test test/*.test.js",
-    "demo": "node scripts/build-demo.js"
+    "demo": "node scripts/build-demo.js",
+    "user": "node scripts/users.js"
   },
   "engines": { "node": ">=22.5" },
   "license": "MIT"

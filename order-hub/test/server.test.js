@@ -1,4 +1,5 @@
 const test = require('node:test');
+const { after } = require('node:test');
 const assert = require('node:assert');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -6,6 +7,9 @@ const os = require('os');
 const path = require('path');
 const { createApp } = require('../src/server');
 
+const opened = [];
+// ปิดเซิร์ฟเวอร์ทุกตัวหลังจบไฟล์ แม้เทสต์ล้มกลางทาง ไม่ให้ค้าง
+after(() => opened.forEach((a) => { a.server.closeAllConnections(); a.server.close(); }));
 function start(opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oh-'));
   const sent = [];
@@ -14,6 +18,7 @@ function start(opts = {}) {
     line: Object.assign({}, require('../src/line'), { reply: async (rt, t) => { sent.push(t); return true; }, getImage: async () => null }),
     parse: async ({ text, imageMeta, products }) => require('../src/core').parseMessage(text, products, imageMeta),
   }, opts));
+  opened.push(app);
   return new Promise((r) => app.server.listen(0, '127.0.0.1', () => r({ app, sent, url: 'http://127.0.0.1:' + app.server.address().port, dir })));
 }
 const auth = { Authorization: 'Basic ' + Buffer.from('a:pw').toString('base64') };
@@ -25,7 +30,7 @@ test('แดชบอร์ดต้องใช้รหัสผ่าน', as
   const r = await fetch(url + '/api/call', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, auth), body: JSON.stringify({ method: 'getState' }) });
   const j = await r.json();
   assert.ok(j.state.orders.length > 5);
-  const bad = await fetch(url + '/api/call', { method: 'POST', headers: auth, body: JSON.stringify({ method: 'constructor' }) });
+  const bad = await fetch(url + '/api/call', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, auth), body: JSON.stringify({ method: 'constructor' }) });
   assert.equal(bad.status, 400);
   app.server.close();
 });

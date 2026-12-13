@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>แพ็กของ · กล่องออเดอร์</title>
+<style>
+:root{--ink:#1f2328;--muted:#6b6f76;--line:#e4e2dc;--accent:#0f766e}
+*{box-sizing:border-box}body{margin:0;font-family:"Noto Sans Thai","Sarabun","Leelawadee UI",system-ui,sans-serif;background:#f6f5f2;color:var(--ink);font-size:15px}
+header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;gap:10px;align-items:center}
+header h1{font-size:17px;margin:0;flex:1}button{font:inherit;cursor:pointer}
+.link{background:none;border:0;color:var(--muted);text-decoration:underline}
+main{max-width:640px;margin:0 auto;padding:12px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{flex:1;padding:10px;border:1px solid var(--line);background:#fff;border-radius:999px}
+.tabs button.on{background:#e6f3f1;color:var(--accent);border-color:var(--accent);font-weight:600}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px}
+.card h3{margin:0 0 4px;font-size:16px}.muted{color:var(--muted);font-size:13px}.items{margin:8px 0;padding-left:18px}
+.cod{display:inline-block;background:#fdf6e3;color:#a16207;border-radius:6px;padding:1px 8px;font-size:13px;font-weight:600}
+.row{display:flex;gap:8px;margin-top:8px}.row input{flex:1;padding:10px;border:1px solid #d6d3cc;border-radius:8px;font:inherit}
+.go{padding:11px 16px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-weight:600}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1f2328;color:#fff;padding:10px 16px;border-radius:8px;display:none}
+.sum{background:#e6f3f1;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-size:14px}
+</style></head><body>
+<header><h1 id="shop">แพ็กของ</h1><span class="muted" id="me"></span><button class="link" id="out">ออก</button></header>
+<main><div class="tabs"><button data-t="paid" class="on">รอแพ็ก</button><button data-t="packed">รอส่ง</button><button data-t="shipped">ส่งแล้ว</button></div><div id="sum"></div><div id="list"></div></main>
+<div class="toast" id="toast"></div>
+<script>
+let state = null, tab = 'paid';
+const h = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t){ const el = document.getElementById('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 2500); }
+async function call(method, ...args){
+  const r = await fetch('/api/call', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({method, args})});
+  if (r.status === 401) { location.href = '/login'; throw new Error('ต้องล็อกอินใหม่'); }
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || 'ผิดพลาด');
+  state = j.state; if (j.me) document.getElementById('me').textContent = j.me.display;
+  return j.result;
+}
+function render(){
+  document.getElementById('shop').textContent = (state.settings && state.settings.shopName || '') + ' · แพ็กของ';
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  const os = state.orders.filter(o => o.status === tab).sort((a, b) => a.statusAt - b.statusAt);
+  if (tab === 'paid') {
+    const t = {}; os.forEach(o => o.items.forEach(i => t[i.name] = (t[i.name] || 0) + i.qty));
+    document.getElementById('sum').innerHTML = os.length ? '<div class="sum"><b>หยิบรวม:</b> ' + Object.entries(t).map(([n, q]) => h(n) + ' ×' + q).join(' · ') + '</div>' : '';
+  } else document.getElementById('sum').innerHTML = '';
+  document.getElementById('list').innerHTML = os.map(o => `<div class="card">
+    <h3>${h(o.id)} · ${h(o.customerName)} ${o.cod ? `<span class="cod">เก็บปลายทาง ${o.cod.toLocaleString('th-TH')} ฿</span>` : ''}</h3>
+    <div class="muted">${h(o.phone)} · ${h(o.address)} ${h(o.postcode)}</div>
+    <ul class="items">${o.items.map(i => `<li>${h(i.name)} × <b>${i.qty}</b></li>`).join('')}</ul>
+    ${o.note ? `<div class="muted">หมายเหตุ: ${h(o.note)}</div>` : ''}
+    ${tab === 'paid' ? `<div class="row"><button class="go" data-pack="${h(o.id)}">แพ็กแล้ว</button></div>` : ''}
+    ${tab === 'packed' ? `<div class="row"><input placeholder="เลขพัสดุ" value="${h(o.trackingNo)}" data-trk="${h(o.id)}"><button class="go" data-ship="${h(o.id)}">ส่งแล้ว</button></div>` : ''}
+    ${tab === 'shipped' ? `<div class="muted">เลขพัสดุ ${h(o.trackingNo || '-')}</div>` : ''}
+  </div>`).join('') || '<div class="muted" style="text-align:center;padding:30px">ไม่มีรายการ</div>';
+  document.querySelectorAll('[data-pack]').forEach(b => b.onclick = () => act(() => call('setStatus', b.dataset.pack, 'packed'), 'แพ็กแล้ว'));
+  document.querySelectorAll('[data-ship]').forEach(b => b.onclick = () => act(async () => {
+    const id = b.dataset.ship, trk = document.querySelector(`[data-trk="${id}"]`).value.trim();
+    if (trk) await call('updateOrder', id, {trackingNo: trk});
+    await call('setStatus', id, 'shipped');
+  }, 'บันทึกว่าส่งแล้ว'));
+}
+async function act(fn, ok){ try { await fn(); toast(ok); render(); } catch (e) { toast(e.message); } }
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
+document.getElementById('out').onclick = async () => { await fetch('/api/logout', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'}); location.href = '/login'; };
+call('getState').then(render).catch(e => { document.getElementById('list').textContent = e.message; });
+setInterval(() => { if (!document.activeElement || document.activeElement.tagName !== 'INPUT') call('getState').then(render).catch(() => {}); }, 30000);
+</script></body></html>

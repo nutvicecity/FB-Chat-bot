@@ -77,6 +77,7 @@ th{color:var(--muted);font-weight:500;font-size:13px}
   <h1>กล่องออเดอร์</h1><span class="shop" id="shopName"></span>
   <span class="spacer"></span>
   <span class="small muted" id="clock"></span>
+  <span class="small" id="me" hidden></span><button class="btn" id="logout" hidden>ออกจากระบบ</button>
 </header>
 <nav id="tabs">
   <button data-tab="home" class="on">ภาพรวม</button>
@@ -85,6 +86,7 @@ th{color:var(--muted);font-weight:500;font-size:13px}
   <button data-tab="send">ลองส่งออเดอร์</button>
   <button data-tab="members">ลูกทีม</button>
   <button data-tab="products">สินค้า</button>
+  <button data-tab="settings">ตั้งค่า</button>
 </nav>
 <main id="main"></main>
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
@@ -98,7 +100,7 @@ const OH = window.OrderHub;
 const S = OH.STATUS;
 const DEMO = !!window.__DEMO_SEED__;
 const KEY = 'orderhub-demo-v1';
-let state = null, hub = null, tab = 'home', filter = 'open', query = '';
+let state = null, hub = null, tab = 'home', filter = 'open', query = '', me = null, users = [], bindCode = '';
 
 // ---------- ชั้นเชื่อมต่อ: เดโมทำงานในเครื่อง หรือเรียกเซิร์ฟเวอร์ ----------
 const store = (() => { try { const k = '__t'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return localStorage; } catch (e) { return null; } })();
@@ -122,8 +124,9 @@ async function call(method, ...args){
   }
   const r = await fetch('/api/call', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({method, args})});
   const j = await r.json();
+  if (r.status === 401) { location.href = '/login'; throw new Error('ต้องล็อกอินใหม่'); }
   if (!r.ok) throw new Error(j.error || 'เกิดข้อผิดพลาด');
-  state = j.state; hub = new OH.Hub(state); window.__AI__ = j.ai;
+  state = j.state; hub = new OH.Hub(state); window.__AI__ = j.ai; me = j.me || me;
   return j.result;
 }
 async function act(fn, okText, keepView){
@@ -150,7 +153,8 @@ function render(){
   const b = $('#reviewBadge'); b.hidden = !nReview; b.textContent = nReview;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === tab));
   const banner = DEMO ? `<div class="banner"><span>โหมดเดโม ข้อมูลทั้งหมดเป็นข้อมูลสมมติ และเก็บอยู่ในเครื่องนี้เท่านั้น ลองกดเปลี่ยนสถานะ แก้ออเดอร์ หรือส่งข้อความทดสอบได้เลย</span><span class="spacer"></span><button class="btn" id="resetDemo">เริ่มข้อมูลตัวอย่างใหม่</button></div>` : '';
-  const view = {home, orders, review, send, members, products}[tab]();
+  const view = {home, orders, review, send, members, products, settings}[tab]();
+  if (me && !DEMO) { $('#me').hidden = false; $('#me').textContent = me.display + ' · ' + me.roleTh; $('#logout').hidden = false; }
   $('#main').innerHTML = banner + view;
   if (DEMO) $('#resetDemo').onclick = () => { demoLoad(true); render(); toast('เริ่มข้อมูลตัวอย่างใหม่แล้ว'); };
   bind();
@@ -290,6 +294,36 @@ function members(){
   </section>`;
 }
 
+
+const ROLE_TH = {owner:'เจ้าของ', admin:'แอดมิน', packer:'คนแพ็ก'};
+function settings(){
+  if (DEMO) return '<section class="box"><h2>ตั้งค่า</h2><div class="muted">บัญชีผู้ใช้และการเตือนผ่าน LINE ใช้ได้เมื่อรันบนเซิร์ฟเวอร์</div></section>';
+  const r = Object.assign({enabled:false, startHour:8, endHour:21, repeatMinutes:120, dailySummaryHour:20}, state.settings.reminders || {});
+  const isOwner = me && me.role === 'owner';
+  const userRows = users.map(u => `<tr><td><b>${h(u.username)}</b><div class="small muted">${h(u.display)}</div></td>
+    <td>${isOwner ? `<select data-urole="${u.id}">${Object.keys(ROLE_TH).map(k => `<option value="${k}" ${k === u.role ? 'selected' : ''}>${ROLE_TH[k]}</option>`).join('')}</select>` : h(u.roleTh)}</td>
+    <td>${u.lineBound ? 'ผูกแล้ว' : '<span class="muted">-</span>'}</td>
+    <td>${u.active ? 'ใช้งาน' : '<span class="muted">ปิด</span>'}</td>
+    <td class="small">${isOwner ? `<a href="#" data-uactive="${u.id}" data-to="${u.active ? 0 : 1}">${u.active ? 'ปิดบัญชี' : 'เปิดบัญชี'}</a> · <a href="#" data-upw="${u.id}">ตั้งรหัสผ่านใหม่</a>` : ''}</td></tr>`).join('');
+  return `
+  <section class="box"><h2>เตือนงานค้างผ่าน LINE</h2>
+    <div class="small muted" style="margin-bottom:8px">ระบบจะส่งสรุปงานที่ค้างเกินเวลาถึงเจ้าของ/แอดมินที่ผูก LINE ไว้ เฉพาะช่วงเวลาที่กำหนด (เวลาไทย) และสรุปยอดปิดวันวันละครั้ง ต้องตั้ง LINE_CHANNEL_ACCESS_TOKEN บนเซิร์ฟเวอร์ด้วย</div>
+    <label><input type="checkbox" id="rEnabled" ${r.enabled ? 'checked' : ''}> เปิดการเตือน</label>
+    <div class="two" style="margin-top:8px"><div><label>เริ่มเตือน (โมง)</label><input id="rStart" type="number" min="0" max="23" value="${r.startHour}"></div><div><label>หยุดเตือน (โมง)</label><input id="rEnd" type="number" min="1" max="24" value="${r.endHour}"></div></div>
+    <div class="two" style="margin-top:8px"><div><label>เตือนซ้ำทุก (นาที)</label><input id="rRepeat" type="number" min="15" max="1440" value="${r.repeatMinutes}"></div><div><label>สรุปปิดวันเวลา (โมง)</label><input id="rDaily" type="number" min="0" max="23" value="${r.dailySummaryHour}"></div></div>
+    <div class="row" style="margin-top:10px"><button class="btn primary" id="rSave">บันทึก</button><button class="btn" id="rBind">ขอรหัสผูก LINE ของฉัน</button>${bindCode ? `<span><b style="font-size:20px">${h(bindCode)}</b> <span class="small muted">พิมพ์ "ผูก ${h(bindCode)}" ใน LINE ของร้านภายใน 10 นาที</span></span>` : ''}</div>
+  </section>
+  <section class="box"><h2>ผู้ใช้ระบบ</h2>
+    <table><tr><th>ผู้ใช้</th><th>บทบาท</th><th>LINE</th><th>สถานะ</th><th></th></tr>${userRows || '<tr><td colspan="5" class="muted">ยังไม่มีบัญชีผู้ใช้ (กำลังใช้รหัสผ่านร่วมแบบเดิม)</td></tr>'}</table>
+    <div class="small muted" style="margin-top:8px">เจ้าของ: ทำได้ทุกอย่างและจัดการผู้ใช้ · แอดมิน: จัดการออเดอร์ ลูกทีม ตั้งค่าเตือน · คนแพ็ก: เห็นเฉพาะรายการแพ็ก ใส่เลขพัสดุ และกดแพ็กแล้ว/ส่งแล้ว</div>
+  </section>
+  ${isOwner ? `<section class="box"><h2>เพิ่มผู้ใช้</h2>
+    <div class="two"><div><label>ชื่อผู้ใช้ (a-z 0-9)</label><input id="uName" autocomplete="off"></div><div><label>ชื่อที่แสดง</label><input id="uDisp"></div></div>
+    <div class="two" style="margin-top:8px"><div><label>บทบาท</label><select id="uRole"><option value="packer">คนแพ็ก</option><option value="admin">แอดมิน</option><option value="owner">เจ้าของ</option></select></div><div><label>รหัสผ่าน (8 ตัวขึ้นไป)</label><input id="uPw" type="password" autocomplete="new-password"></div></div>
+    <div class="row" style="margin-top:10px"><button class="btn primary" id="uAdd">เพิ่มผู้ใช้</button></div>
+  </section>` : ''}`;
+}
+
 function products(){
   return `<section class="box"><h2>สินค้า (${state.products.length})</h2>
     <table><tr><th>รหัส</th><th>ชื่อ</th><th class="right">ราคา</th><th class="right">สต็อก</th><th>คำที่ลูกทีมมักเรียก</th></tr>
@@ -415,10 +449,17 @@ function bind(){
       ${os.length ? `<label>ออเดอร์ที่สร้าง</label><div class="list">${os.map(o => orderCard(o, false)).join('')}</div>` : '<div class="muted small" style="margin-top:8px">ไม่ได้สร้างออเดอร์ ข้อความนี้ไปรอในหน้าต้องตรวจ</div>'}`;
     $('#sOut').querySelectorAll('[data-order]').forEach(el => el.onclick = () => openOrder(el.dataset.order));
   }, 'ส่งเข้าระบบแล้ว', true);
+  if ($('#rSave')) $('#rSave').onclick = () => act(() => call('setReminders', {enabled: $('#rEnabled').checked, startHour: +$('#rStart').value, endHour: +$('#rEnd').value, repeatMinutes: +$('#rRepeat').value, dailySummaryHour: +$('#rDaily').value}), 'บันทึกแล้ว');
+  if ($('#rBind')) $('#rBind').onclick = () => act(async () => { bindCode = await call('lineBindCode'); });
+  if ($('#uAdd')) $('#uAdd').onclick = () => act(async () => { await call('addUser', {username: $('#uName').value, display: $('#uDisp').value, role: $('#uRole').value, password: $('#uPw').value}); users = await call('listUsers'); }, 'เพิ่มผู้ใช้แล้ว');
+  document.querySelectorAll('[data-urole]').forEach(el => el.onchange = () => act(async () => { await call('setUserRole', +el.dataset.urole, el.value); users = await call('listUsers'); }, 'เปลี่ยนบทบาทแล้ว'));
+  document.querySelectorAll('[data-uactive]').forEach(el => el.onclick = (e) => { e.preventDefault(); act(async () => { await call('setUserActive', +el.dataset.uactive, el.dataset.to === '1'); users = await call('listUsers'); }, 'อัปเดตแล้ว'); });
+  document.querySelectorAll('[data-upw]').forEach(el => el.onclick = (e) => { e.preventDefault(); const pw = prompt('รหัสผ่านใหม่ (8 ตัวขึ้นไป)'); if (pw) act(() => call('resetPassword', +el.dataset.upw, pw), 'ตั้งรหัสผ่านใหม่แล้ว ผู้ใช้ต้องล็อกอินใหม่'); });
   if ($('#mAdd')) $('#mAdd').onclick = () => act(() => call('addMember', {code: $('#mCode').value, name: $('#mName').value}), 'เพิ่มลูกทีมแล้ว');
 }
 
-document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = async () => { tab = b.dataset.tab; if (tab === 'settings' && !DEMO) { try { users = await call('listUsers'); } catch (e) { users = []; } } render(); window.scrollTo(0, 0); });
+$('#logout').onclick = async () => { await fetch('/api/logout', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'}); location.href = '/login'; };
 $('#modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
 function tick(){ $('#clock').textContent = new Date().toLocaleString('th-TH', {weekday: 'short', hour: '2-digit', minute: '2-digit'}); }
 tick(); setInterval(tick, 30000);

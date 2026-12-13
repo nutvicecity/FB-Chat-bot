@@ -7,6 +7,7 @@ const openStore = require('./store');
 const ai = require('./ai');
 const line = require('./line');
 const { Reminders } = require('./reminders');
+const images = require('./images');
 const { Auth, can, viewFor, packerGuard, ROLE_TH } = require('./auth');
 
 const ROOT = path.join(__dirname, '..');
@@ -25,18 +26,30 @@ function createApp(opts = {}) {
   const cfg = Object.assign({}, config, opts);
   const store = opts.store || openStore(cfg.dataDir, cfg.seedFile);
   const hub = new Hub(store.state);
+  const imgStore = new images.ImageStore(cfg.dataDir);
   const parse = opts.parse || ai.parse;
   const lineApi = opts.line || line;
   const save = () => store.save();
 
+  // image: { mediaType, base64 } ที่ผ่าน images.normalize แล้ว
   async function ingest(input, image) {
     const msg = hub.receive(input);
+    if (image && !msg.image) msg.image = { kind: 'slip', guessed: true };
+    if (image) {
+      // เก็บรูปต้นฉบับลงดิสก์พร้อมข้อความก่อนอ่าน ถ้าตัวอ่านพัง รูปก็ไม่หาย
+      msg.image = Object.assign({}, msg.image, { file: imgStore.save(msg.id, image), mediaType: image.mediaType, bytes: image.bytes });
+    }
     save(); // เก็บข้อความต้นฉบับลงดิสก์ก่อนอ่าน
     let parsed;
     try {
       parsed = await parse({ text: msg.text, image, imageMeta: msg.image, products: hub.state.products });
     } catch (e) {
       parsed = undefined; // ใช้กติกาใน core
+    }
+    if (image && parsed && msg.image) {
+      // ตัวอ่านรูปบอกว่ารูปนี้คืออะไร ปรับป้ายตามนั้น และจำยอดที่อ่านได้
+      if (parsed.slip && parsed.slip.isSlip) Object.assign(msg.image, { kind: 'slip', guessed: false, amount: parsed.slip.amount != null ? parsed.slip.amount : null });
+      else if (parsed.parser === 'ai' && parsed.orders.length) Object.assign(msg.image, { kind: 'chat', guessed: false });
     }
     const r = hub.process(msg.id, parsed);
     save();
@@ -154,6 +167,18 @@ function createApp(opts = {}) {
         return json(res, 200, { result, state: viewFor(hub.state, a.role), ai: ai.enabled(), me: { username: a.username, display: a.display, role: a.role, roleTh: ROLE_TH[a.role] } });
       }
 
+      let im;
+      if ((im = p.match(/^\/api\/image\/(M\d{4,})$/))) {
+        const a = actor(req);
+        if (!a) return needLogin(req, res, true);
+        if (a.role === 'packer') return json(res, 403, { error: 'บทบาทนี้ดูรูปไม่ได้' });
+        const m = hub.message(im[1]);
+        const buf = m && m.image && m.image.file && imgStore.read(m.image.file);
+        if (!buf) return json(res, 404, { error: 'ไม่พบรูป' });
+        res.writeHead(200, { 'Content-Type': m.image.mediaType, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox" });
+        return res.end(buf);
+      }
+
       // หน้าส่งออเดอร์ของลูกทีม เข้าด้วยลิงก์ลับของแต่ละคน
       let m;
       if ((m = p.match(/^\/m\/([a-z0-9]{8,32})$/))) {
@@ -169,9 +194,11 @@ function createApp(opts = {}) {
           return json(res, 200, { shopName: hub.state.settings.shopName, member: { code: mem.code, name: mem.name }, products: hub.state.products.map((x) => ({ name: x.name, price: x.price })), orders: mine });
         }
         if (req.method !== 'POST') return json(res, 405, { error: 'ใช้ POST' });
-        const { text } = JSON.parse((await body(req)).toString() || '{}');
-        if (!text || !String(text).trim()) return json(res, 400, { error: 'ยังไม่มีข้อความ' });
-        const r = await ingest({ member: mem.id, channel: 'web', text: String(text).slice(0, 5000) });
+        const { text, image, imageKind } = JSON.parse((await body(req, 8 * 1024 * 1024)).toString() || '{}');
+        let img = null;
+        if (image) { try { img = images.normalize(image); } catch (e) { return json(res, 400, { error: e.message }); } }
+        if ((!text || !String(text).trim()) && !img) return json(res, 400, { error: 'ยังไม่มีข้อความหรือรูป' });
+        const r = await ingest({ member: mem.id, channel: 'web', text: String(text || '').slice(0, 5000), image: img ? { kind: imageKind === 'chat' ? 'chat' : 'slip', guessed: false } : null }, img);
         return json(res, 200, { reply: r.reply, orders: r.orders.map((o) => o.id) });
       }
 
@@ -215,7 +242,9 @@ function createApp(opts = {}) {
     let image = null;
     let imageMeta = null;
     if (msg.type === 'image') {
-      image = await lineApi.getImage(msg.id, cfg.lineToken);
+      const raw = await lineApi.getImage(msg.id, cfg.lineToken);
+      if (raw) { try { image = images.normalize({ base64: raw.base64 }); } catch (e) { console.warn('[line] รูปใช้ไม่ได้:', e.message); } }
+      // LINE ไม่บอกว่ารูปเป็นสลิปหรือแคปแชต ให้ตัวอ่านรูปตัดสิน; ถ้าไม่มีตัวอ่านรูป รูปจะรอให้คนดู ไม่ตัดเป็นชำระแล้วเอง
       imageMeta = { kind: 'slip', guessed: true, lineMessageId: msg.id };
     }
     const r = await ingest({ member: mem ? mem.id : null, channel: 'line', text: msg.text || '', image: imageMeta, externalId: 'line:' + msg.id }, image);

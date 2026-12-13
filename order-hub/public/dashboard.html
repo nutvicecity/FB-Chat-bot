@@ -252,7 +252,8 @@ function review(){
 function slipChip(m){
   if (!m.image) return '';
   const amt = m.image.amount != null ? ' ' + money(m.image.amount) : '';
-  return `<div class="slipchip">รูปสลิป${amt}${m.image.name ? ' (' + h(m.image.name) + ')' : ''}</div>`;
+  const view = m.image.file && !DEMO ? ` <a href="/api/image/${h(m.id)}" target="_blank" rel="noopener">ดูรูป</a>` : '';
+  return `<div class="slipchip">${m.image.kind === 'chat' ? 'รูปแคปแชต' : 'รูปสลิป'}${m.image.kind === 'chat' ? '' : (m.image.amount == null && !DEMO ? ' (ยังไม่ได้อ่านยอด)' : amt)}${m.image.name ? ' (' + h(m.image.name) + ')' : ''}${view}</div>`;
 }
 
 const SAMPLES = [

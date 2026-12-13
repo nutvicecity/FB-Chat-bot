@@ -468,6 +468,16 @@
       o.payment.slipMessageId = msg.id;
       o.payment.amount = amount;
       o.payment.method = 'transfer';
+      if (amount == null) {
+        // อ่านยอดจากรูปไม่ได้ (ไม่มี AI อ่านรูป หรืออ่านไม่ออก): แนบไว้ แต่ห้ามตัดเป็น "ชำระแล้ว" เอง ให้คนดูรูปแล้วยืนยัน
+        o.flags = (o.flags || []).filter((f) => !f.startsWith('สลิปยังไม่ได้อ่านยอด'));
+        o.flags.push('สลิปยังไม่ได้อ่านยอด ต้องดูรูปแล้วยืนยันเอง');
+        msg.problems.push('สลิปยังไม่ได้อ่านยอด ต้องให้คนดู');
+        o.history.push({ at, by: 'ระบบ', action: 'แนบสลิป ' + msg.id + ' (ยังไม่ได้อ่านยอด)' });
+        msg.slipFor = o.id;
+        this.log('slip.linked', { orderId: o.id, messageId: msg.id, amountRead: false }, at);
+        return o;
+      }
       this.recalc(o);
       if (o.status === 'awaiting_payment' && !o.payment.mismatch) this.setStatus(o.id, 'paid', 'ระบบ (สลิป ' + msg.id + ')', at);
       else o.history.push({ at, by: 'ระบบ', action: 'แนบสลิป ' + msg.id });
@@ -483,6 +493,12 @@
       if (o.status === status) return o;
       if (status !== 'cancelled' && status !== 'incomplete' && o.missing.length) throw new Error(`ออเดอร์ ${id} ยังขาด ${o.missing.join(', ')}`);
       at = at || this.now();
+      if (status === 'paid' && by && !String(by).startsWith('ระบบ')) {
+        // คนยืนยันแล้วว่าเงินเข้า เคลียร์ธงสลิปที่ยังไม่ได้อ่านยอด
+        o.flags = (o.flags || []).filter((f) => !f.startsWith('สลิปยังไม่ได้อ่านยอด'));
+        const sm = o.payment && o.payment.slipMessageId && this.message(o.payment.slipMessageId);
+        if (sm) sm.problems = sm.problems.filter((x) => !x.startsWith('สลิปยังไม่ได้อ่านยอด'));
+      }
       o.history.push({ at, by: by || 'แม่ค้า', action: `${STATUS[o.status]} → ${STATUS[status]}`, status });
       o.status = status;
       o.statusAt = at;

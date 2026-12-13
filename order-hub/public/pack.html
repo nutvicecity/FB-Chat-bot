@@ -41,7 +41,7 @@ function render(){
   } else document.getElementById('sum').innerHTML = '';
   document.getElementById('list').innerHTML = os.map(o => `<div class="card">
     <h3>${h(o.id)} · ${h(o.customerName)} ${o.cod ? `<span class="cod">เก็บปลายทาง ${o.cod.toLocaleString('th-TH')} ฿</span>` : ''}</h3>
-    <div class="muted">${h(o.phone)} · ${h(o.address)} ${h(o.postcode)}</div>
+    <div class="muted">${h(o.phone)} · ${h(o.address)}${o.postcode && !o.address.includes(o.postcode) ? ' ' + h(o.postcode) : ''}</div>
     <ul class="items">${o.items.map(i => `<li>${h(i.name)} × <b>${i.qty}</b></li>`).join('')}</ul>
     ${o.note ? `<div class="muted">หมายเหตุ: ${h(o.note)}</div>` : ''}
     ${tab === 'paid' ? `<div class="row"><button class="go" data-pack="${h(o.id)}">แพ็กแล้ว</button></div>` : ''}

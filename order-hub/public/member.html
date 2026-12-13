@@ -25,6 +25,10 @@ button:disabled{opacity:.5}
   <div class="box">
     <div class="muted">วางข้อความออเดอร์ได้เลย ชื่อ เบอร์ ที่อยู่ สินค้า จำนวน และบอกว่าโอนหรือเก็บปลายทาง ส่งหลายออเดอร์ทีเดียวได้ คั่นด้วยเส้น -----</div>
     <textarea id="t" placeholder="ชื่อ: ...&#10;โทร ...&#10;ที่อยู่ ...&#10;เซรั่มหน้าใส 1&#10;โอนแล้ว"></textarea>
+    <div class="muted" style="margin-top:10px">แนบรูป (ไม่บังคับ): สลิปโอนเงิน หรือแคปหน้าจอแชตออเดอร์</div>
+    <input type="file" id="img" accept="image/jpeg,image/png,image/webp">
+    <label class="muted"><input type="radio" name="ik" value="slip" checked> สลิปโอนเงิน</label>
+    <label class="muted"><input type="radio" name="ik" value="chat"> แคปแชตออเดอร์</label>
     <button id="go">ส่งออเดอร์</button>
     <div id="out"></div>
   </div>
@@ -41,15 +45,29 @@ async function load(){
   document.getElementById('who').textContent = 'ส่งออเดอร์ · ' + j.member.code + ' ' + j.member.name;
   document.getElementById('mine').innerHTML = j.orders.map(o => `<div class="o"><span>${h(o.id)} ${h(o.customerName)}</span><span>${h(STATUS[o.status])}${o.missing.length ? ' (ขาด ' + h(o.missing.join(', ')) + ')' : ''}</span></div>`).join('') || 'ยังไม่มี';
 }
+// ย่อรูปก่อนส่ง (ด้านยาวไม่เกิน 1600px) ให้ส่งเร็วบนเน็ตมือถือ และไม่เกินขนาดที่ระบบรับ
+async function shrink(file){
+  if (!file) return null;
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('เปิดรูปไม่ได้')); i.src = url; });
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return {base64: c.toDataURL('image/jpeg', 0.85).split(',')[1]};
+  } finally { URL.revokeObjectURL(url); }
+}
 document.getElementById('go').onclick = async () => {
-  const b = document.getElementById('go'); const t = document.getElementById('t');
-  if (!t.value.trim()) return;
+  const b = document.getElementById('go'); const t = document.getElementById('t'); const f = document.getElementById('img');
+  if (!t.value.trim() && !f.files[0]) return;
   b.disabled = true;
   try {
-    const r = await fetch('/api/m/' + token + '/order', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text: t.value})});
+    const image = await shrink(f.files[0]);
+    const kind = (document.querySelector('input[name=ik]:checked') || {}).value;
+    const r = await fetch('/api/m/' + token + '/order', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text: t.value, image, imageKind: kind})});
     const j = await r.json();
     document.getElementById('out').innerHTML = r.ok ? '<div class="reply">' + h(j.reply) + '</div>' : '<div class="err">' + h(j.error) + '</div>';
-    if (r.ok) { t.value = ''; load(); }
+    if (r.ok) { t.value = ''; f.value = ''; load(); }
   } catch (e) { document.getElementById('out').innerHTML = '<div class="err">ส่งไม่สำเร็จ ลองอีกครั้ง ข้อความยังอยู่ในช่อง</div>'; }
   b.disabled = false;
 };

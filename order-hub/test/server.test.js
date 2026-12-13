@@ -80,3 +80,79 @@ test('ถ้า AI พัง ข้อความยังถูกเก็บ
   assert.ok(app.hub.state.orders.some((o) => o.phone === '0812223334'));
   app.server.close();
 });
+
+// ---------- รูป ----------
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
+
+test('รูปจากเว็บลูกทีม: เก็บลงดิสก์ ตรวจชนิดจากไบต์ ไม่รับไฟล์ที่ไม่ใช่รูป', async () => {
+  const { app, url, dir } = await start();
+  const mem = app.hub.state.members[0];
+  const post = (b) => fetch(url + '/api/m/' + mem.token + '/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  const bad = await post({ text: '', image: { base64: Buffer.from('<script>alert(1)</script>').toString('base64') } });
+  assert.equal(bad.status, 400);
+  assert.match((await bad.json()).error, /JPG, PNG/);
+  const big = await post({ text: '', image: { base64: Buffer.concat([PNG, Buffer.alloc(5.1 * 1024 * 1024)]).toString('base64') } });
+  assert.equal(big.status, 400);
+  const ok = await post({ text: '', imageKind: 'chat', image: { base64: PNG.toString('base64') } });
+  assert.equal(ok.status, 200);
+  const m = app.hub.state.messages.at(-1);
+  assert.equal(m.image.kind, 'chat');
+  assert.equal(m.image.mediaType, 'image/png');
+  assert.ok(fs.existsSync(path.join(dir, 'images', m.image.file)));
+  assert.ok(m.problems.length); // ไม่มีตัวอ่านรูป: รอให้คนดู ไม่เดาเอง
+  // แอดมินดูรูปได้ ต้องล็อกอิน
+  assert.equal((await fetch(url + '/api/image/' + m.id)).status, 401);
+  const r = await fetch(url + '/api/image/' + m.id, { headers: auth });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('content-type'), 'image/png');
+  assert.match(r.headers.get('content-security-policy'), /sandbox/);
+  assert.equal((await fetch(url + '/api/image/M9999', { headers: auth })).status, 404);
+});
+
+test('สลิปที่อ่านยอดไม่ได้ ห้ามตัดเป็น "ชำระแล้ว" เอง และต้องรอคนยืนยัน', async () => {
+  const { app, url } = await start();
+  const mem = app.hub.state.members[2];
+  const post = (b) => fetch(url + '/api/m/' + mem.token + '/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  const o = await (await post({ text: 'ชื่อ ทดสอบ สลิป\nโทร 0877776666\nที่อยู่ 5 ถ.สุขุมวิท แขวงคลองเตย เขตคลองเตย กทม 10110\nกันแดด 1\nโอน' })).json();
+  const id = o.orders[0];
+  assert.equal(app.hub.order(id).status, 'awaiting_payment');
+  await post({ text: '', imageKind: 'slip', image: { base64: PNG.toString('base64') } });
+  const ord = app.hub.order(id);
+  assert.equal(ord.status, 'awaiting_payment'); // ยังไม่ paid
+  assert.ok(ord.flags.some((f) => f.startsWith('สลิปยังไม่ได้อ่านยอด')));
+  assert.ok(app.hub.reviewQueue().orders.some((x) => x.id === id));
+  // คนดูรูปแล้วกดยืนยันว่าชำระแล้ว: ธงหาย
+  const r = await fetch(url + '/api/call', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, auth), body: JSON.stringify({ method: 'setStatus', args: [id, 'paid'] }) });
+  assert.equal(r.status, 200);
+  assert.ok(!app.hub.order(id).flags.some((f) => f.startsWith('สลิปยังไม่ได้อ่านยอด')));
+});
+
+test('รูปผ่านตัวอ่านรูป (VISION): แยกสลิปกับแคปแชต จับคู่ยอดจริง', async () => {
+  const parse = async ({ image }) => ({ kind: 'slip', orders: [], slip: { isSlip: true, amount: 590 }, parser: 'ai', gotImage: !!image });
+  const { app, url } = await start({ parse });
+  const mem = app.hub.state.members[3];
+  const m0 = app.hub.state.messages.length;
+  const r = await fetch(url + '/api/m/' + mem.token + '/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '', image: { base64: PNG.toString('base64') } }) });
+  assert.equal(r.status, 200);
+  const m = app.hub.state.messages.at(-1);
+  assert.equal(app.hub.state.messages.length, m0 + 1);
+  assert.equal(m.image.kind, 'slip');
+  assert.equal(m.image.guessed, false);
+  assert.equal(m.image.amount, 590);
+});
+
+test('LINE: รูปที่ส่งมาถูกเก็บ ตรวจชนิดจากไบต์ และไม่ตัดเป็นชำระแล้วเองถ้าอ่านยอดไม่ได้', async () => {
+  const { app, url, sent } = await start({
+    line: Object.assign({}, require('../src/line'), { reply: async (rt, t) => { return true; }, getImage: async () => ({ mediaType: 'image/jpeg', base64: PNG.toString('base64') }) }),
+  });
+  const crypto = require('crypto');
+  const send = (body) => { const raw = JSON.stringify(body); return fetch(url + '/line/webhook', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Line-Signature': crypto.createHmac('sha256', 'sec').update(raw).digest('base64') }, body: raw }); };
+  await send({ events: [{ type: 'message', replyToken: 'r', source: { type: 'user', userId: 'Uimg' }, message: { id: '77', type: 'image' } }] });
+  await new Promise((r) => setTimeout(r, 60));
+  const m = app.hub.state.messages.at(-1);
+  assert.equal(m.externalId, 'line:77');
+  assert.equal(m.image.mediaType, 'image/png'); // ไม่เชื่อ header ที่บอกว่า jpeg
+  assert.ok(m.image.file);
+  assert.ok(m.problems.length);
+  assert.equal(sent.length, 0);
+});

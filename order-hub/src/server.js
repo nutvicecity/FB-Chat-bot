@@ -3,7 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { Hub } = require('./core');
-const FileStore = require('./store');
+const openStore = require('./store');
 const ai = require('./ai');
 const line = require('./line');
 
@@ -21,7 +21,7 @@ const config = {
 
 function createApp(opts = {}) {
   const cfg = Object.assign({}, config, opts);
-  const store = opts.store || new FileStore(cfg.dataDir, cfg.seedFile);
+  const store = opts.store || openStore(cfg.dataDir, cfg.seedFile);
   const hub = new Hub(store.state);
   const parse = opts.parse || ai.parse;
   const lineApi = opts.line || line;
@@ -68,7 +68,7 @@ function createApp(opts = {}) {
     const url = new URL(req.url, 'http://x');
     const p = url.pathname;
     try {
-      if (p === '/health') return json(res, 200, { ok: true, ai: ai.enabled(), line: !!cfg.lineSecret });
+      if (p === '/health') return json(res, 200, { ok: true, ai: ai.enabled(), vision: ai.visionEnabled(), line: !!cfg.lineSecret });
       if (p === '/core.js') return file(res, path.join(__dirname, 'core.js'), 'application/javascript');
 
       if (p === '/' || p === '/admin') {
@@ -190,7 +190,7 @@ if (require.main === module) {
     process.exit(1);
   }
   server.listen(cfg.port, cfg.host, () => {
-    console.log(`Order Hub เปิดที่ http://${cfg.host}:${cfg.port}/admin  (AI: ${ai.enabled() ? ai.MODEL : 'ปิด ใช้กติกา'})`);
+    console.log(`Order Hub เปิดที่ http://${cfg.host}:${cfg.port}/admin  (AI: ${ai.enabled() ? ai.MODEL() : 'ปิด ใช้กติกา'})`);
   });
 }
 

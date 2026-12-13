@@ -9,7 +9,6 @@
     "test": "node --test test/*.test.js",
     "demo": "node scripts/build-demo.js"
   },
-  "optionalDependencies": { "@anthropic-ai/sdk": "^1.20.0" },
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=22.5" },
   "license": "MIT"
 }

@@ -38,7 +38,8 @@ test('ลูกทีมส่งออเดอร์ผ่านลิงก�
   const j = await r.json();
   assert.equal(r.status, 200);
   assert.match(j.reply, /รับออเดอร์ A\d{4}/);
-  const saved = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
+  app.store.close();
+  const saved = new (require('../src/sqlite-store'))(dir).state; // เปิดฐานข้อมูลจากดิสก์ใหม่
   assert.ok(saved.orders.some((o) => o.customerName === 'ทดสอบ ระบบ' && o.memberId === mem.id));
   app.server.close();
 });

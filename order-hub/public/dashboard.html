@@ -309,7 +309,7 @@ function openOrder(id){
   $('#sheet').innerHTML = `
     <button class="close" data-close>×</button>
     <h3>${o.id} ${pill(o.status)}</h3>
-    <div class="small muted">${h(memberName(o.memberId))} · ${h(chName[o.channel] || o.channel)} · รับเมื่อ ${timeText(o.createdAt)} · ระบบอ่านมั่นใจ ${Math.round(o.confidence * 100)}%${m && m.parser === 'claude' ? ' (AI)' : ''}</div>
+    <div class="small muted">${h(memberName(o.memberId))} · ${h(chName[o.channel] || o.channel)} · รับเมื่อ ${timeText(o.createdAt)} · ระบบอ่านมั่นใจ ${Math.round(o.confidence * 100)}%${m && (m.parser === 'ai' || m.parser === 'claude') ? ' (AI)' : ''}</div>
     ${o.missing.length ? `<div class="missing">ยังขาด: ${h(o.missing.join(', '))}</div>` : ''}
     ${o.flags.filter(f => !f.startsWith('อาจซ้ำ')).map(f => `<div class="missing">${h(f)}</div>`).join('')}
     ${o.duplicateOf ? `<div class="missing">หน้าตาเหมือน <a href="#" data-order="${o.duplicateOf}">${o.duplicateOf}</a> (เบอร์เดียวกัน สินค้าเหมือนกัน ภายใน 24 ชม.) <div class="row" style="margin-top:6px"><button class="btn" data-notdup="${o.id}">ไม่ซ้ำ เป็นออเดอร์ใหม่</button><button class="btn danger" data-cancel="${o.id}">ซ้ำจริง ยกเลิกอันนี้</button></div></div>` : ''}

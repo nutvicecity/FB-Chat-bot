@@ -6,6 +6,7 @@ const { Hub } = require('./core');
 const openStore = require('./store');
 const ai = require('./ai');
 const line = require('./line');
+const { Reminders } = require('./reminders');
 const { Auth, can, viewFor, packerGuard, ROLE_TH } = require('./auth');
 
 const ROOT = path.join(__dirname, '..');
@@ -100,7 +101,7 @@ function createApp(opts = {}) {
     lineBindCode: (a) => { if (!a.id) throw new Error('ต้องล็อกอินด้วยบัญชีผู้ใช้'); return needAuth().createBindCode(a.id); },
   };
   function needAuth() { if (!auth) throw new Error('ระบบบัญชีผู้ใช้ต้องใช้ที่เก็บข้อมูล SQLite'); return auth; }
-  const reminders = opts.reminders || { configure: () => { throw new Error('ยังไม่เปิดระบบเตือน'); } };
+  const reminders = auth ? new Reminders({ hub, db: store.db, auth, line: lineApi, token: cfg.lineToken, save }) : { configure: () => { throw new Error('ระบบเตือนต้องใช้ SQLite'); }, tick: async () => ({}), start() {}, stop() {} };
 
   async function handle(req, res) {
     const url = new URL(req.url, 'http://x');
@@ -223,7 +224,7 @@ function createApp(opts = {}) {
   }
 
   const server = http.createServer(handle);
-  return { server, hub, store, auth, config: cfg };
+  return { server, hub, store, auth, reminders, config: cfg };
 }
 
 function safeEq(a, b) {
@@ -250,11 +251,12 @@ function body(req, limit = 1024 * 1024) {
 }
 
 if (require.main === module) {
-  const { server, config: cfg, auth } = createApp();
+  const { server, config: cfg, auth, reminders } = createApp();
   if (!cfg.adminPassword && !(auth && auth.count()) && !['127.0.0.1', 'localhost', '::1'].includes(cfg.host)) {
     console.error('เปิดให้คนนอกเข้าได้ต้องมีบัญชีผู้ใช้ (npm run user -- add ...) หรือตั้ง ADMIN_PASSWORD (ยาว 8 ตัวขึ้นไป) ก่อน');
     process.exit(1);
   }
+  reminders.start();
   server.listen(cfg.port, cfg.host, () => {
     console.log(`Order Hub เปิดที่ http://${cfg.host}:${cfg.port}/admin  (AI: ${ai.enabled() ? ai.MODEL() : 'ปิด ใช้กติกา'})`);
   });

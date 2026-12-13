@@ -20,6 +20,18 @@ async function reply(replyToken, text, token) {
   return res.ok;
 }
 
+// ส่งข้อความหาผู้ใช้โดยตรง (ใช้เตือนงานค้าง) ต้องมีโทเคนของ LINE OA
+async function push(to, text, token) {
+  if (!token || !to) return false;
+  const res = await fetch('https://api.line.me/v2/bot/message/push', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ to, messages: [{ type: 'text', text: String(text).slice(0, 4900) }] }),
+  });
+  if (!res.ok) console.warn('[line] push ไม่สำเร็จ', res.status);
+  return res.ok;
+}
+
 async function getImage(messageId, token) {
   if (!token) return null;
   const res = await fetch(`https://api-data.line.me/v2/bot/message/${encodeURIComponent(messageId)}/content`, {
@@ -31,4 +43,4 @@ async function getImage(messageId, token) {
   return { mediaType: res.headers.get('content-type') || 'image/jpeg', base64: buf.toString('base64') };
 }
 
-module.exports = { verifySignature, reply, getImage };
+module.exports = { verifySignature, reply, push, getImage };
